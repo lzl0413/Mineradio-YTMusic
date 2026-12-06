@@ -31,6 +31,7 @@ function normalizePlaybackProvider(provider) {
   if (provider === 'qq') return 'qq';
   if (provider === 'kugou') return 'kugou';
   if (provider === 'qishui') return 'qishui';
+  if (provider === 'ytmusic') return 'ytmusic';
   if (provider === 'spotify') return 'spotify';
   return 'netease';
 }
@@ -69,6 +70,12 @@ function playbackQualityLabel(value, provider) {
   value = normalizePlaybackQualityForProvider(value, provider);
   if (provider === 'spotify') return 'Spotify 匹配源';
   if (provider === 'qishui') return '汽水音质';
+  if (provider === 'ytmusic') {
+    if (value === 'hires') return 'YouTube 最佳';
+    if (value === 'exhigh') return 'YouTube 160k';
+    if (value === 'standard') return 'YouTube 128k';
+    return 'YouTube 最佳';
+  }
   if (provider === 'qq') {
     if (value === 'hires') return 'Hi-Res FLAC';
     if (value === 'lossless') return '无损 FLAC';
@@ -95,6 +102,12 @@ function playbackQualityShortLabel(value, provider) {
   value = normalizePlaybackQualityForProvider(value, provider);
   if (provider === 'spotify') return 'SP';
   if (provider === 'qishui') return 'QS';
+  if (provider === 'ytmusic') {
+    if (value === 'hires') return 'YT Best';
+    if (value === 'exhigh') return 'YT 160';
+    if (value === 'standard') return 'YT 128';
+    return 'YT Best';
+  }
   if (provider === 'qq') {
     if (value === 'hires') return 'QQ Hires';
     if (value === 'lossless') return 'QQ SQ';
@@ -194,7 +207,8 @@ function readPlaybackQualityPreference() {
     qq: PLAYBACK_QUALITY_DEFAULTS.qq,
     kugou: PLAYBACK_QUALITY_DEFAULTS.kugou,
     qishui: PLAYBACK_QUALITY_DEFAULTS.qishui,
-    spotify: PLAYBACK_QUALITY_DEFAULTS.spotify
+    spotify: PLAYBACK_QUALITY_DEFAULTS.spotify,
+    ytmusic: PLAYBACK_QUALITY_DEFAULTS.ytmusic
   };
   try {
     var raw = localStorage.getItem(PLAYBACK_QUALITY_STORE_KEY) || '';
@@ -206,7 +220,8 @@ function readPlaybackQualityPreference() {
         qq: normalizePlaybackQualityForProvider(legacy, 'qq'),
         kugou: normalizePlaybackQualityForProvider(legacy, 'kugou'),
         qishui: normalizePlaybackQualityForProvider(fallback.qishui, 'qishui'),
-        spotify: normalizePlaybackQualityForProvider(fallback.spotify, 'spotify')
+        spotify: normalizePlaybackQualityForProvider(fallback.spotify, 'spotify'),
+        ytmusic: normalizePlaybackQualityForProvider(fallback.ytmusic, 'ytmusic')
       };
     }
     var parsed = JSON.parse(raw);
@@ -216,7 +231,8 @@ function readPlaybackQualityPreference() {
       qq: normalizePlaybackQualityForProvider(parsed.qq || fallback.qq, 'qq'),
       kugou: normalizePlaybackQualityForProvider(parsed.kugou || fallback.kugou || 'lossless', 'kugou'),
       qishui: normalizePlaybackQualityForProvider(parsed.qishui || fallback.qishui || 'standard', 'qishui'),
-      spotify: normalizePlaybackQualityForProvider(parsed.spotify || fallback.spotify || 'standard', 'spotify')
+      spotify: normalizePlaybackQualityForProvider(parsed.spotify || fallback.spotify || 'standard', 'spotify'),
+      ytmusic: normalizePlaybackQualityForProvider(parsed.ytmusic || fallback.ytmusic || 'hires', 'ytmusic')
     };
   } catch (e) {
     return fallback;

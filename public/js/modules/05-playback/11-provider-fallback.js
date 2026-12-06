@@ -5,6 +5,7 @@ function playbackProviderLabel(song) {
   if (provider === 'qq') return 'QQ 音乐';
   if (provider === 'kugou') return '酷狗音乐';
   if (provider === 'qishui') return '汽水音乐';
+  if (provider === 'ytmusic') return 'YouTube Music';
   if (provider === 'spotify') return 'Spotify';
   return '网易云';
 }

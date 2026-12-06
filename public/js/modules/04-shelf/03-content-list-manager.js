@@ -255,6 +255,9 @@ function makeContentListManager() {
     if (contentSource.provider === 'qishui') {
       return '/api/qishui/playlist/tracks?id=' + encodeURIComponent(contentSource.id) + '&limit=' + limit + '&offset=' + Math.max(0, offset || 0);
     }
+    if (contentSource.provider === 'ytmusic') {
+      return '/api/ytmusic/playlist/tracks?id=' + encodeURIComponent(contentSource.id) + '&limit=' + limit + '&offset=' + Math.max(0, offset || 0);
+    }
     if (contentSource.provider === 'spotify') {
       return '/api/spotify/playlist/tracks?id=' + encodeURIComponent(contentSource.id) + '&limit=' + limit + '&offset=' + Math.max(0, offset || 0);
     }
@@ -705,29 +708,31 @@ function makeContentListManager() {
       var qqPlaylistId = String(playlistId || '').indexOf('qq:') === 0 ? String(playlistId).slice(3) : '';
       var kugouPlaylistId = String(playlistId || '').indexOf('kugou:') === 0 ? String(playlistId).slice(6) : '';
       var qishuiPlaylistId = String(playlistId || '').indexOf('qishui:') === 0 ? String(playlistId).slice(7) : '';
+      var ytmusicPlaylistId = String(playlistId || '').indexOf('ytmusic:') === 0 ? String(playlistId).slice(8) : '';
       var spotifyPlaylistId = String(playlistId || '').indexOf('spotify:') === 0 ? String(playlistId).slice(8) : '';
       var builtInPlaylistId = String(playlistId || '').indexOf('mineradio:') === 0 ? String(playlistId).slice(10) : '';
       contentKind = podcastCollectionKey ? 'podcast' : 'playlist';
       contentSource = podcastCollectionKey ? null : {
-        provider: builtInPlaylistId ? 'mineradio' : (qqPlaylistId ? 'qq' : (kugouPlaylistId ? 'kugou' : (qishuiPlaylistId ? 'qishui' : (spotifyPlaylistId ? 'spotify' : 'netease')))),
-        id: builtInPlaylistId || qqPlaylistId || kugouPlaylistId || qishuiPlaylistId || spotifyPlaylistId || playlistId
+        provider: builtInPlaylistId ? 'mineradio' : (ytmusicPlaylistId ? 'ytmusic' : (qqPlaylistId ? 'qq' : (kugouPlaylistId ? 'kugou' : (qishuiPlaylistId ? 'qishui' : (spotifyPlaylistId ? 'spotify' : 'netease'))))),
+        id: builtInPlaylistId || ytmusicPlaylistId || qqPlaylistId || kugouPlaylistId || qishuiPlaylistId || spotifyPlaylistId || playlistId
       };
       // 拉取歌单/播客集合
       var r = null;
       try {
-        r = builtInPlaylistId
-          ? await builtInPlaylistTracksPage(builtInPlaylistId, { limit: PLAYLIST_LAZY_BATCH_SIZE, offset: 0 })
-          : (podcastCollectionKey
-          ? await apiJson('/api/podcast/my/items?key=' + encodeURIComponent(podcastCollectionKey) + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE)
-          : (qqPlaylistId
-            ? await apiJson('/api/qq/playlist/tracks?id=' + encodeURIComponent(qqPlaylistId) + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE + '&offset=0')
-            : (kugouPlaylistId
-              ? await apiJson('/api/kugou/playlist/tracks?id=' + encodeURIComponent(kugouPlaylistId) + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE + '&offset=0')
-              : (qishuiPlaylistId
-                ? await apiJson('/api/qishui/playlist/tracks?id=' + encodeURIComponent(qishuiPlaylistId) + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE + '&offset=0')
-                : (spotifyPlaylistId
-                  ? await apiJson('/api/spotify/playlist/tracks?id=' + encodeURIComponent(spotifyPlaylistId) + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE + '&offset=0')
-                  : await apiJson('/api/playlist/tracks?id=' + encodeURIComponent(playlistId) + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE + '&offset=0'))))));
+        if (builtInPlaylistId) {
+          r = await builtInPlaylistTracksPage(builtInPlaylistId, { limit: PLAYLIST_LAZY_BATCH_SIZE, offset: 0 });
+        } else if (podcastCollectionKey) {
+          r = await apiJson('/api/podcast/my/items?key=' + encodeURIComponent(podcastCollectionKey) + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE);
+        } else {
+          var playlistPageBase = '';
+          if (qqPlaylistId) playlistPageBase = '/api/qq/playlist/tracks?id=' + encodeURIComponent(qqPlaylistId);
+          else if (kugouPlaylistId) playlistPageBase = '/api/kugou/playlist/tracks?id=' + encodeURIComponent(kugouPlaylistId);
+          else if (qishuiPlaylistId) playlistPageBase = '/api/qishui/playlist/tracks?id=' + encodeURIComponent(qishuiPlaylistId);
+          else if (ytmusicPlaylistId) playlistPageBase = '/api/ytmusic/playlist/tracks?id=' + encodeURIComponent(ytmusicPlaylistId);
+          else if (spotifyPlaylistId) playlistPageBase = '/api/spotify/playlist/tracks?id=' + encodeURIComponent(spotifyPlaylistId);
+          else playlistPageBase = '/api/playlist/tracks?id=' + encodeURIComponent(playlistId);
+          r = await apiJson(playlistPageBase + '&limit=' + PLAYLIST_LAZY_BATCH_SIZE + '&offset=0');
+        }
       } catch (e) {
         if (!open || token !== requestToken) return;
         console.warn('[ShelfContentLoadApi]', playlistId, e);

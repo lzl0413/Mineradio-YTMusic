@@ -394,6 +394,7 @@ html.desktop-shell-root body {
   --source-qq: #00F5D4;
   --source-qishui: #45d68f;
   --source-spotify: #1ed760;
+  --source-ytmusic: #ff4d5e;
   --source-local: #9db8cf
 }
 
@@ -18573,4 +18574,284 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
     width: calc(100vw - var(--desktop-safe-left) - var(--desktop-safe-right) - 24px);
   }
+}
+
+/* ============================================================
+   YouTube Music provider (added by the YT Music mod)
+   ============================================================ */
+.tag-source.ytmusic {
+  color: #ffdbe0;
+  border-color: rgba(255, 77, 94, .34);
+  background: rgba(255, 77, 94, .085)
+}
+
+.search-result.ytmusic-source:hover {
+  background: rgba(255, 77, 94, .055)
+}
+
+#search-mode-ytmusic.active {
+  color: #ffe3e6;
+  background: rgba(255, 77, 94, .14);
+  box-shadow: inset 0 0 0 1px rgba(255, 77, 94, .26), 0 8px 24px rgba(255, 77, 94, .06)
+}
+
+.account-source-dot.ytmusic {
+  background: var(--source-ytmusic);
+  color: var(--source-ytmusic)
+}
+
+.account-provider-chip.ytmusic {
+  border-color: rgba(255, 77, 94, .28);
+  color: #ffdbe0;
+  background: rgba(255, 77, 94, .08)
+}
+
+.top-account-vip.ytmusic:not(.normal):not(.none):not(.pending) {
+  background: linear-gradient(135deg, #ffe6ea, #ff4d5e, #b3142a);
+  color: #230309;
+  box-shadow: 0 0 14px rgba(255, 77, 94, .28)
+}
+
+.login-platform-tabs button.ytmusic.active,
+.user-platform-tabs button.ytmusic.active {
+  background: rgba(255, 77, 94, .15);
+  color: #ffe1e5
+}
+
+.login-node-providers.login-platform-tabs button.ytmusic.active {
+  background: linear-gradient(135deg, rgba(255, 77, 94, .16), rgba(var(--fc-accent-rgb), .026));
+  color: rgba(255, 255, 255, .96)
+}
+
+.login-node-providers.login-platform-tabs button.ytmusic .provider-logo {
+  color: #ffd0d6;
+  border-color: rgba(255, 77, 94, .34);
+  background: rgba(255, 77, 94, .10)
+}
+
+.ytmusic-device-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 12px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 77, 94, .18);
+  background: linear-gradient(140deg, rgba(255, 77, 94, .075), rgba(255, 255, 255, .022));
+  box-sizing: border-box
+}
+
+.ytmusic-device-panel.show {
+  display: flex
+}
+
+.ytmusic-device-code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  text-align: center;
+  color: #ffe3e7;
+  text-shadow: 0 0 22px rgba(255, 77, 94, .38);
+  padding: 2px 0 1px;
+  user-select: all
+}
+
+.ytmusic-device-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center
+}
+
+.ytmusic-device-actions .modal-btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11.5px
+}
+
+.ytmusic-device-hint {
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: center;
+  color: rgba(255, 255, 255, .46)
+}
+
+.ytmusic-device-hint b {
+  color: rgba(255, 255, 255, .74);
+  font-weight: 600
+}
+
+.qr-shell.ytmusic-preview #qr-img {
+  background: #fff;
+  border-radius: 12px;
+  padding: 6px
+}
+
+.login-auth-drawer.ytmusic-mode {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: stretch
+}
+
+.login-auth-drawer.ytmusic-mode .login-auth-body {
+  gap: 12px;
+  align-content: center
+}
+
+.login-auth-drawer.ytmusic-mode .ytmusic-device-code {
+  font-size: 23px;
+  letter-spacing: 3px;
+  white-space: nowrap
+}
+
+.login-auth-drawer.ytmusic-mode .ytmusic-device-panel {
+  width: 100%
+}
+
+/* Search source filter (mixed "All" search) */
+.search-mode-tabs button.search-filter-btn {
+  margin-left: 3px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, .10);
+  color: rgba(255, 255, 255, .52);
+  letter-spacing: .3px
+}
+
+.search-mode-tabs button.search-filter-btn:hover {
+  color: rgba(255, 255, 255, .86);
+  border-color: rgba(255, 255, 255, .20)
+}
+
+.search-mode-tabs button.search-filter-btn.filtering {
+  color: #ffe1e5;
+  border-color: rgba(255, 77, 94, .34);
+  background: rgba(255, 77, 94, .10)
+}
+
+.search-filter-panel {
+  position: fixed;
+  z-index: 1200;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .11);
+  background: rgba(18, 20, 24, .96);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px)
+}
+
+.search-filter-panel.show {
+  display: flex
+}
+
+.search-filter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 2px
+}
+
+.search-filter-head b {
+  font-size: 12px;
+  color: rgba(255, 255, 255, .86)
+}
+
+.search-filter-head span {
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, .36)
+}
+
+.search-filter-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, .72);
+  transition: background .16s ease
+}
+
+.search-filter-option:hover {
+  background: rgba(255, 255, 255, .06)
+}
+
+.search-filter-option input {
+  width: 13px;
+  height: 13px;
+  accent-color: #ff4d5e;
+  margin: 0
+}
+
+.search-filter-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, .07)
+}
+
+.search-filter-actions button {
+  flex: 1;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .10);
+  background: rgba(255, 255, 255, .04);
+  color: rgba(255, 255, 255, .62);
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer
+}
+
+.search-filter-actions button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, .08)
+}
+
+/* Search source filter button lives inside the search box so it stays visible in simple mode */
+#search-box {
+  position: relative
+}
+
+#search-box #search-input {
+  padding-right: 82px
+}
+
+#search-box #search-filter-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .60);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .18s ease, color .18s ease, border-color .18s ease
+}
+
+#search-box #search-filter-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, .24);
+  background: rgba(255, 255, 255, .11)
+}
+
+#search-box #search-filter-btn.filtering {
+  color: #ffe1e5;
+  border-color: rgba(255, 77, 94, .38);
+  background: rgba(255, 77, 94, .14)
 }

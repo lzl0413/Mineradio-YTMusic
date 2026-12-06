@@ -1,4 +1,24 @@
-# Mineradio
+# Mineradio · YouTube Music 二创版
+
+> [!NOTE]
+> 本仓库是 [XxHuberrr/Mineradio-paused](https://github.com/XxHuberrr/Mineradio-paused) 的**非官方二创版本**，不是 Mineradio 官网，也不是官方发行版。
+> 本项目在 GPL-3.0 下新增了 YouTube Music 登录、音乐库歌单、播放取流、歌词回退和搜索音源筛选。
+> 上游版权归原作者 XxHuberrr 所有；本仓库保留原始 LICENSE、NOTICE 与相关署名。
+> 详细说明：[docs/YT-MUSIC.md](./docs/YT-MUSIC.md)
+
+## 本仓库相对上游的改动
+
+- YouTube Music：Google 设备码登录 + 系统浏览器 Cookie 登录
+- 读取 YouTube Music 资料库歌单、会员 256k 音质
+- YouTube Music 搜索、播放、歌词、专辑详情
+- 歌词回退：QQ 音乐 → 网易云 → YouTube Music 文本
+- 搜索栏「音源」筛选：可只保留 YouTube Music 等指定平台
+- 安装器默认目录改为用户目录，避免写入 `C:\Mineradio` 失败
+
+## 下载
+
+- [GitHub Releases（安装包）](https://github.com/lzl0413/Mineradio-YTMusic/releases)
+- 源码：`git clone https://github.com/lzl0413/Mineradio-YTMusic.git`
 
 ## 🌐 Mineradio 官网：[mineradio.cn](https://mineradio.cn/)
 
@@ -104,6 +124,7 @@ Mineradio 2.2 是历史稳定版本，修复了音乐接口的登录与播放问
 - 右键唤起 3D 歌单架，支持歌单队列浏览
 - 网易云音乐账号、搜索、歌单、播客等体验接入
 - QQ 音乐搜索、登录态与音源补充接入
+- YouTube Music（Google 账号）登录、搜索、资料库歌单、播放与歌词接入（二创增强）
 - GitHub Releases 更新检测与下载入口
 - 首次启动内置「默认测试」视觉用户存档，软件内默认视觉参数与该存档一致
 
@@ -117,6 +138,8 @@ Windows 用户可以从本次发布公告列出的新网盘入口下载安装包
 
 ## 开发运行
 
+需要 Node.js 20+（YouTube Music 接入使用 ESM 依赖，通过动态 `import()` 加载）。
+
 ```bash
 npm install
 npm start
@@ -124,6 +147,20 @@ npm run build:win
 ```
 
 桌面版入口由 Electron 主进程加载本地服务。`npm run build:win` 会生成 Windows NSIS 安装包，产物位于 `dist/`。
+
+## YouTube Music 接入（个人二创）
+
+本仓库在 Mineradio 2.2.0 基础上增加了 YouTube Music 平台：
+
+- 使用 Google 账号 **OAuth 设备码**登录（<https://www.google.com/device>），用于账号识别、搜索和播放；
+- 通过 **浏览器登录** 或 Cookie 导入保存 `music.youtube.com` 会话，读取资料库歌单并使用会员 256k 音质；
+- 搜索、播放、歌词、专辑详情走 Mineradio 原有链路，视觉特效与节拍分析照常工作；
+- 播放通过本地 `/api/audio` 中继转发 YouTube 直链，解决 `googlevideo` 只接受有界 Range 的问题。
+
+完整说明、限制与排查见 [docs/YT-MUSIC.md](./docs/YT-MUSIC.md)。
+
+> 注意：设备码登录只能搜索/播放，读音乐库和会员音质需要「浏览器登录（读音乐库）」或 Cookie；
+> YouTube 对部分出口 IP 会触发 bot 校验，取流可能只放行前约 50 秒。红心/收藏/评论写回暂未实现。
 
 ## 更新机制
 

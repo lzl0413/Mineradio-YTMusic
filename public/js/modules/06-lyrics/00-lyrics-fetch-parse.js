@@ -29,6 +29,12 @@ function lyricEndpointForSong(songOrId) {
   if (provider === 'qishui') {
     return '/api/qishui/lyric?id=' + encodeURIComponent(song.id || song.providerSongId || '');
   }
+  if (provider === 'ytmusic') {
+    return '/api/ytmusic/lyric?id=' + encodeURIComponent(song.videoId || song.ytmusicId || song.id || '') +
+      '&duration=' + encodeURIComponent(Math.round((playbackDurationFromSong(song) || 0) * 1000)) +
+      '&name=' + encodeURIComponent(song.name || song.title || '') +
+      '&artist=' + encodeURIComponent(song.artist || '');
+  }
   if (provider === 'spotify') {
     return '/api/spotify/lyric?id=' + encodeURIComponent(song.id || song.providerSongId || song.spotifyId || '');
   }
@@ -41,7 +47,7 @@ function persistentLyricCacheKey(song) {
   var provider = typeof songProviderKey === 'function' ? songProviderKey(song) : (song.source || song.provider || 'netease');
   var id = song.id || song.mid || song.songmid || song.hash || '';
   var artist = song.artist || song.singer || song.artists || '';
-  return ['lyrics-v1', provider, id, song.name || song.title || '', artist].join('|');
+  return ['lyrics-v3', provider, id, song.name || song.title || '', artist].join('|');
 }
 
 function readPersistentLyricCache(song) {

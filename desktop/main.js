@@ -134,6 +134,21 @@ const KUGOU_LOGIN_URL = 'https://www.kugou.com/';
 const KUGOU_LOGIN_WARMUP_URL = 'https://www.kugou.com/newuc/user/uc/type=edit';
 const SPOTIFY_LOGIN_PARTITION = 'persist:mineradio-spotify-login';
 const SPOTIFY_OAUTH_TIMEOUT_MS = 3 * 60 * 1000;
+const YTMUSIC_LOGIN_PARTITION = 'persist:mineradio-ytmusic-login';
+const YTMUSIC_LOGIN_URL = 'https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F&hl=zh-CN';
+const YTMUSIC_LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
+const YTMUSIC_LOGIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+function ytmusicLoginDebug(message) {
+  if (process.env.MINERADIO_YT_LOGIN_DEBUG !== '1') return;
+  try {
+    fs.appendFileSync(
+      path.join(app.getPath('temp'), 'mineradio-ytmusic-login.log'),
+      new Date().toISOString() + ' ' + String(message) + '\n',
+      'utf8'
+    );
+  } catch (_) {}
+}
 
 // Keep app-owned settings and provider credentials independent from the
 // user-selectable Chromium cache. app.setName() must run before the first
@@ -544,6 +559,23 @@ const KUGOU_LOGIN_COOKIE_PRIORITY = [
   'kg_dfid',
   'Kugou',
   'NickName',
+];
+const YTMUSIC_LOGIN_COOKIE_PRIORITY = [
+  'SAPISID',
+  '__Secure-3PAPISID',
+  '__Secure-1PAPISID',
+  'APISID',
+  'SID',
+  'HSID',
+  'SSID',
+  '__Secure-3PSID',
+  '__Secure-1PSID',
+  'LOGIN_INFO',
+  '__Secure-3PSIDTS',
+  'SIDCC',
+  'PREF',
+  'VISITOR_INFO1_LIVE',
+  'VISITOR_PRIVACY_METADATA',
 ];
 function findOpenPort(startPort) {
   return new Promise((resolve, reject) => {
@@ -2529,6 +2561,49 @@ async function readKugouLoginCookieHeader(cookieSession) {
   return buildCookieHeaderFor(cookies, isKugouCookieDomain, KUGOU_LOGIN_COOKIE_PRIORITY);
 }
 
+function isYtmusicCookieDomain(domain) {
+  const value = String(domain || '').toLowerCase().replace(/^\./, '');
+  return value === 'youtube.com' || value.endsWith('.youtube.com') ||
+    value === 'google.com' || value.endsWith('.google.com');
+}
+
+function ytmusicCookieHasLogin(cookie) {
+  const text = String(cookie || '');
+  return /(?:^|;\s*)(?:SAPISID|__Secure-3PAPISID|__Secure-1PAPISID)=/.test(text) &&
+    /(?:^|;\s*)(?:SID|__Secure-1PSID|__Secure-3PSID)=/.test(text);
+}
+
+async function readYtmusicLoginCookieHeader(cookieSession) {
+  const cookies = await cookieSession.cookies.get({});
+  return ytmusicCookieHeaderFromList(cookies);
+}
+
+function ytmusicCookieHeaderFromList(cookies) {
+  const nowSeconds = Date.now() / 1000;
+  const picked = new Map();
+  (cookies || []).forEach((cookie) => {
+    if (!cookie || !cookie.name || !isYtmusicCookieDomain(cookie.domain)) return;
+    const expirationDate = Number(cookie.expirationDate || cookie.expires || 0) || 0;
+    if (expirationDate > 0 && expirationDate < nowSeconds) return;
+    const score = /youtube\.com$/i.test(String(cookie.domain || '')) ? 2 : 1;
+    const previous = picked.get(cookie.name);
+    if (!previous || score > previous.score || (score === previous.score && expirationDate > previous.expirationDate)) {
+      picked.set(cookie.name, {
+        value: String(cookie.value || ''),
+        score,
+        expirationDate,
+      });
+    }
+  });
+  const ordered = [];
+  YTMUSIC_LOGIN_COOKIE_PRIORITY.forEach((name) => {
+    if (!picked.has(name)) return;
+    ordered.push(name + '=' + picked.get(name).value);
+    picked.delete(name);
+  });
+  return ordered.join('; ');
+}
+
 async function openNeteaseMusicLoginWindow(owner) {
   const cookieSession = session.fromPartition(NETEASE_LOGIN_PARTITION);
   const initialCookie = await readNeteaseLoginCookieHeader(cookieSession);
@@ -2979,6 +3054,241 @@ async function clearKugouMusicLoginSession() {
     storages: ['cookies', 'localstorage', 'indexdb', 'cachestorage'],
   });
   return { ok: true };
+}
+
+function findYtmusicSystemBrowser() {
+  const candidates = [
+    process.env.MINERADIO_CHROME_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    try { if (fs.existsSync(candidate)) return candidate; } catch (_) {}
+  }
+  return '';
+}
+
+function connectYtmusicCdp(url) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    let nextId = 0;
+    const pending = new Map();
+    ws.addEventListener('message', (event) => {
+      let message;
+      try { message = JSON.parse(event.data); } catch (_) { return; }
+      if (!message.id || !pending.has(message.id)) return;
+      const entry = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) entry.reject(new Error(message.error.message || 'CDP_ERROR'));
+      else entry.resolve(message.result);
+    });
+    ws.addEventListener('open', () => resolve({
+      send(method, params) {
+        return new Promise((res, rej) => {
+          const id = ++nextId;
+          pending.set(id, { resolve: res, reject: rej });
+          ws.send(JSON.stringify({ id: id, method: method, params: params || {} }));
+        });
+      },
+      close() { try { ws.close(); } catch (_) {} },
+    }), { once: true });
+    ws.addEventListener('error', () => reject(new Error('CDP_WS_ERROR')), { once: true });
+  });
+}
+
+async function waitForYtmusicCdpEndpoint(url, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = '';
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return await response.json();
+      lastError = 'HTTP ' + response.status;
+    } catch (error) {
+      lastError = error && error.message;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error('CDP_NOT_READY: ' + lastError);
+}
+
+async function openYtmusicMusicLoginWindow(owner) {
+  const browser = findYtmusicSystemBrowser();
+  if (!browser) {
+    ytmusicLoginDebug('no system browser found');
+    return {
+      ok: false,
+      error: 'YTMUSIC_NO_SYSTEM_BROWSER',
+      message: '没有找到 Chrome 或 Edge，请手动导入 Cookie。',
+    };
+  }
+  const port = await findOpenPort(9333);
+  const profileDir = path.join(app.getPath('temp'), 'mineradio-ytmusic-browser-' + Date.now());
+  try { fs.mkdirSync(profileDir, { recursive: true }); } catch (_) {}
+  ytmusicLoginDebug('system browser=' + browser + ' port=' + port + ' profile=' + profileDir);
+
+  const child = spawn(browser, [
+    '--remote-debugging-port=' + port,
+    '--user-data-dir=' + profileDir,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-features=Translate,MediaRouter',
+    '--window-size=1100,860',
+    YTMUSIC_LOGIN_URL,
+  ], { stdio: 'ignore', windowsHide: false });
+  let exited = false;
+  child.on('exit', () => { exited = true; });
+
+  let cdp = null;
+  try {
+    const version = await waitForYtmusicCdpEndpoint('http://127.0.0.1:' + port + '/json/version', 25000);
+    cdp = await connectYtmusicCdp(version.webSocketDebuggerUrl);
+    const deadline = Date.now() + YTMUSIC_LOGIN_TIMEOUT_MS;
+    while (Date.now() < deadline && !exited) {
+      let cookies = [];
+      try {
+        const result = await cdp.send('Storage.getCookies', {});
+        cookies = result && Array.isArray(result.cookies) ? result.cookies : [];
+      } catch (_) {}
+      const cookie = ytmusicCookieHeaderFromList(cookies);
+      const hasYoutubeDomain = cookies.some((item) => /youtube\.com$/i.test(String(item && item.domain || '')));
+      if (hasYoutubeDomain && ytmusicCookieHasLogin(cookie)) {
+        ytmusicLoginDebug('system browser cookie captured len=' + cookie.length);
+        return { ok: true, cookie: cookie };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    return {
+      ok: false,
+      cancelled: true,
+      message: exited ? '浏览器登录窗口已关闭' : '登录超时，请重试或手动导入 Cookie。',
+    };
+  } catch (error) {
+    ytmusicLoginDebug('system browser login failed ' + (error && error.message));
+    return {
+      ok: false,
+      error: error && error.message || 'YTMUSIC_BROWSER_LOGIN_FAILED',
+      message: '浏览器登录失败，请重试，或在登录面板手动导入 Cookie。',
+    };
+  } finally {
+    try { if (cdp) cdp.close(); } catch (_) {}
+    try { if (!exited) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch (_) {}
+    setTimeout(() => {
+      try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch (_) {}
+    }, 2000);
+  }
+}
+
+async function openYtmusicMusicLoginWindowEmbedded(owner) {
+  const cookieSession = session.fromPartition(YTMUSIC_LOGIN_PARTITION);
+  try { cookieSession.setUserAgent(YTMUSIC_LOGIN_UA); } catch (_) {}
+  const initialCookie = await readYtmusicLoginCookieHeader(cookieSession);
+  ytmusicLoginDebug('open start reused=' + ytmusicCookieHasLogin(initialCookie) + ' cookieLen=' + initialCookie.length);
+  if (ytmusicCookieHasLogin(initialCookie)) {
+    return { ok: true, cookie: initialCookie, reused: true };
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let pollTimer = null;
+    let timeoutTimer = null;
+
+    const loginWindow = new BrowserWindow({
+      width: 1000,
+      height: 820,
+      minWidth: 820,
+      minHeight: 620,
+      parent: owner && !owner.isDestroyed() ? owner : undefined,
+      modal: false,
+      show: false,
+      autoHideMenuBar: true,
+      title: 'YouTube Music 登录',
+      backgroundColor: '#0b0d11',
+      icon: APP_ICON_ICO,
+      webPreferences: {
+        partition: YTMUSIC_LOGIN_PARTITION,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    try { loginWindow.webContents.setUserAgent(YTMUSIC_LOGIN_UA); } catch (_) {}
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      ytmusicLoginDebug('finish ' + JSON.stringify({ ok: result && result.ok, error: result && (result.error || result.message || '') }));
+      if (pollTimer) clearInterval(pollTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      if (loginWindow && !loginWindow.isDestroyed()) loginWindow.close();
+      resolve(result);
+    };
+
+    const checkCookies = async () => {
+      if (settled || loginWindow.isDestroyed()) return;
+      try {
+        const cookie = await readYtmusicLoginCookieHeader(cookieSession);
+        if (!ytmusicCookieHasLogin(cookie)) return;
+        const current = String(loginWindow.webContents.getURL() || '');
+        ytmusicLoginDebug('cookie usable url=' + current);
+        if (!/youtube\.com/i.test(current)) return;
+        setTimeout(() => finish({ ok: true, cookie }), 1200);
+      } catch (error) {
+        console.warn('YouTube Music login cookie check failed:', error && error.message);
+      }
+    };
+
+    loginWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\/([^/]+\.)?(google\.com|youtube\.com|gstatic\.com|googleusercontent\.com|accounts\.google\.com)/i.test(url)) {
+        loginWindow.loadURL(url).catch((error) => console.warn('YouTube Music login popup navigation failed:', error.message));
+      } else if (/^https?:\/\//i.test(url)) {
+        shell.openExternal(url).catch(() => {});
+      }
+      return { action: 'deny' };
+    });
+
+    loginWindow.webContents.on('did-finish-load', () => {
+      ytmusicLoginDebug('did-finish-load ' + loginWindow.webContents.getURL());
+      checkCookies();
+    });
+    loginWindow.webContents.on('did-fail-load', (_event, code, description, url) => {
+      ytmusicLoginDebug('did-fail-load ' + code + ' ' + description + ' ' + url);
+    });
+    loginWindow.webContents.on('did-navigate', () => { checkCookies(); });
+    loginWindow.webContents.on('did-navigate-in-page', () => { checkCookies(); });
+    loginWindow.on('ready-to-show', () => loginWindow.show());
+    loginWindow.on('closed', async () => {
+      ytmusicLoginDebug('window closed settled=' + settled);
+      if (settled) return;
+      if (pollTimer) clearInterval(pollTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      settled = true;
+      try {
+        const cookie = await readYtmusicLoginCookieHeader(cookieSession);
+        resolve(ytmusicCookieHasLogin(cookie)
+          ? { ok: true, cookie }
+          : { ok: false, cancelled: true, message: 'YouTube Music 登录窗口已关闭' });
+      } catch (error) {
+        resolve({ ok: false, cancelled: true, message: error && error.message || 'YouTube Music 登录窗口已关闭' });
+      }
+    });
+
+    pollTimer = setInterval(checkCookies, 2000);
+    timeoutTimer = setTimeout(() => {
+      finish({
+        ok: false,
+        error: 'YTMUSIC_LOGIN_TIMEOUT',
+        message: '登录超时，请重试，或在登录面板手动导入 Cookie。',
+      });
+    }, YTMUSIC_LOGIN_TIMEOUT_MS);
+
+    loginWindow.loadURL(YTMUSIC_LOGIN_URL).catch((error) => {
+      ytmusicLoginDebug('loadURL rejected ' + (error && error.message));
+      finish({ ok: false, error: error && error.message || 'YTMUSIC_LOGIN_WINDOW_FAILED' });
+    });
+  });
 }
 
 async function clearNeteaseMusicLoginSession() {
@@ -4858,6 +5168,20 @@ ipcMain.handle('kugou-music-open-login', async (event, options) => {
 
 ipcMain.handle('kugou-music-clear-login', async () => {
   return clearKugouMusicLoginSession();
+});
+
+ipcMain.handle('ytmusic-music-open-login', async (event) => {
+  ytmusicLoginDebug('ipc open unlocked=' + loginEasterEggGate.isUnlocked());
+  if (!loginEasterEggGate.isUnlocked()) return loginEasterEggLockedResult();
+  return openYtmusicMusicLoginWindow(getSenderWindow(event));
+});
+
+ipcMain.handle('ytmusic-music-clear-login', async () => {
+  const cookieSession = session.fromPartition(YTMUSIC_LOGIN_PARTITION);
+  await cookieSession.clearStorageData({
+    storages: ['cookies', 'localstorage', 'indexdb', 'cachestorage'],
+  });
+  return { ok: true };
 });
 
 ipcMain.handle('qishui-music-clear-login', async () => {

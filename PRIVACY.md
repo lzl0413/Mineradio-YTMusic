@@ -8,6 +8,7 @@ Mineradio 是本地桌面应用。项目不应把用户登录状态、Cookie、�
 
 - 网易云音乐登录 Cookie
 - QQ 音乐登录 Cookie
+- YouTube Music 登录数据（`.ytmusic-oauth.json` 的 OAuth 令牌、`.ytmusic-cookie` 的浏览器 Cookie）
 - 搜索历史
 - 自定义专辑封面
 - 自定义歌词
@@ -22,6 +23,8 @@ Mineradio 是本地桌面应用。项目不应把用户登录状态、Cookie、�
 
 - `.cookie`
 - `.qq-cookie`
+- `.ytmusic-oauth.json`
+- `.ytmusic-cookie`
 - `node_modules/`
 - Electron 打包产物
 - 用户上传的本地音乐文件
@@ -29,4 +32,4 @@ Mineradio 是本地桌面应用。项目不应把用户登录状态、Cookie、�
 
 ## 第三方平台
 
-用户通过网易云音乐、QQ 音乐等第三方平台登录时，应遵守对应平台的用户协议。Mineradio 不提供绕过付费、绕过会员、破解音质或重新分发音乐内容的能力。
+用户通过网易云音乐、QQ 音乐、YouTube Music 等第三方平台登录时，应遵守对应平台的用户协议。Mineradio 不提供绕过付费、绕过会员、破解音质或重新分发音乐内容的能力。

@@ -111,6 +111,19 @@ const {
   handleQishuiSongUrl,
 } = require('./qishui-api');
 const qishuiQrLogin = require('./qishui-qr-login');
+const {
+  getYtmusicStatus,
+  startYtmusicDeviceLogin,
+  checkYtmusicDeviceLogin,
+  loginYtmusicWithCookie,
+  logoutYtmusic,
+  handleYtmusicSearch,
+  handleYtmusicUserPlaylists,
+  handleYtmusicPlaylistTracks,
+  handleYtmusicAlbumDetail,
+  handleYtmusicLyric,
+  handleYtmusicSongUrl,
+} = require('./ytmusic-api');
 const { clearSpotifyToken } = require('./spotify-api');
 const {
   appendCuefieldFeedback,
@@ -2829,6 +2842,10 @@ function audioProxyHeadersFor(audioUrl, range) {
     const host = new URL(audioUrl).hostname.toLowerCase();
     if (host.includes('qq.com') || host.includes('qpic.cn')) headers.Referer = 'https://y.qq.com/';
     if (host.includes('qishui.com') || host.includes('byteimg.com') || host.includes('douyin')) headers.Referer = 'https://www.qishui.com/';
+    if (host.includes('googlevideo.com') || host.includes('youtube.com')) {
+      headers.Referer = 'https://music.youtube.com/';
+      headers.Origin = 'https://music.youtube.com';
+    }
     const kugouReferer = kugouAudioReferer(audioUrl);
     if (kugouReferer) headers.Referer = kugouReferer;
   } catch (e) {}
@@ -2914,6 +2931,166 @@ function sendAudioBuffer(res, buffer, contentType, range) {
     'Content-Length': total,
   });
   res.end(buffer);
+}
+
+// googlevideo stream URLs signed with `rqh=1` only accept bounded byte ranges
+// ("bytes=a-b"). Open-ended ranges ("bytes=a-") and range-less requests are
+// rejected with 403, which breaks every media element (it always opens with an
+// open-ended range). The relay below turns any client range into bounded
+// upstream chunks while presenting a normal 206 response to the browser, so
+// seeking works as usual.
+const GOOGLEVIDEO_CHUNK_BYTES = 1024 * 1024;
+function isGooglevideoAudioUrl(audioUrl) {
+  try {
+    return /(^|\.)googlevideo\.com$/i.test(new URL(audioUrl).hostname.toLowerCase());
+  } catch (_) {
+    return false;
+  }
+}
+function googlevideoDeclaredLength(audioUrl) {
+  try {
+    const value = Number(new URL(audioUrl).searchParams.get('clen'));
+    return isFinite(value) && value > 0 ? value : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+async function relayGooglevideoAudio(req, res, audioUrl) {
+  const declaredLength = googlevideoDeclaredLength(audioUrl);
+  const rangeMatch = /^bytes=(\d*)-(\d*)$/i.exec(String(req.headers.range || '').trim());
+  const hasRequestedEnd = !!(rangeMatch && rangeMatch[2] !== '');
+  const start = rangeMatch && rangeMatch[1] ? Math.max(0, Number(rangeMatch[1]) || 0) : 0;
+  const requestedEnd = hasRequestedEnd ? Math.max(0, Number(rangeMatch[2]) || 0) : 0;
+
+  async function fetchChunk(from, to) {
+    return fetchWithTimeout(audioUrl, {
+      headers: audioProxyHeadersFor(audioUrl, 'bytes=' + from + '-' + to),
+    }, 15000);
+  }
+
+  let first;
+  try {
+    first = await fetchChunk(start, hasRequestedEnd
+      ? Math.min(requestedEnd, start + GOOGLEVIDEO_CHUNK_BYTES - 1)
+      : start + GOOGLEVIDEO_CHUNK_BYTES - 1);
+  } catch (err) {
+    console.error('[YtmusicRelay] first chunk failed', err && (err.name || err.message));
+    res.writeHead(502, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('YOUTUBE_UPSTREAM_UNREACHABLE');
+    return;
+  }
+  if (!first.ok) {
+    // 403 here usually means the exit IP is flagged by YouTube's bot check and
+    // only the first ~50 seconds of this URL are downloadable.
+    console.warn('[YtmusicRelay] upstream range rejected:', first.status);
+    res.writeHead(first.status === 403 ? 403 : 502, {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/plain; charset=utf-8',
+      'X-Mineradio-Relay': 'googlevideo',
+    });
+    res.end(first.status === 403 ? 'YOUTUBE_RANGE_DENIED' : 'YOUTUBE_UPSTREAM_REJECTED');
+    try { if (first.body) await first.body.cancel(); } catch (_) {}
+    return;
+  }
+  const contentRange = String(first.headers.get('content-range') || '');
+  const rangeInfo = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange);
+  const total = rangeInfo && rangeInfo[3] !== '*' ? Number(rangeInfo[3]) : declaredLength;
+  const contentType = first.headers.get('content-type') || audioContentTypeForUrl(audioUrl, '') || 'audio/mp4';
+  const firstAvailableEnd = rangeInfo
+    ? Number(rangeInfo[2])
+    : (first.status === 200 && total ? total - 1 : start + GOOGLEVIDEO_CHUNK_BYTES - 1);
+
+  if (!total) {
+    // Without a length we cannot guarantee a consistent Content-Range; hand the
+    // first bounded chunk back as-is and let the element retry.
+    res.writeHead(206, {
+      'Content-Type': contentType,
+      'Access-Control-Allow-Origin': '*',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store',
+    });
+    await pipeGooglevideoChunk(first, res);
+    try { res.end(); } catch (_) {}
+    return;
+  }
+
+  const finalEnd = hasRequestedEnd ? Math.min(requestedEnd, total - 1) : total - 1;
+  if (start >= total || start > finalEnd) {
+    res.writeHead(416, { 'Content-Range': 'bytes */' + total, 'Cache-Control': 'no-store' });
+    res.end();
+    try { if (first.body) await first.body.cancel(); } catch (_) {}
+    return;
+  }
+  const firstEnd = Math.min(finalEnd, firstAvailableEnd);
+
+  // Probe the next chunk before advertising the full length. On a bot-flagged
+  // exit IP YouTube only serves the early bytes of a URL, and promising the
+  // whole file would make the media element fail with a truncated response.
+  let nextUpstream = null;
+  const nextStart = firstEnd + 1;
+  if (!hasRequestedEnd && nextStart <= finalEnd) {
+    try {
+      const candidate = await fetchChunk(nextStart, Math.min(finalEnd, nextStart + GOOGLEVIDEO_CHUNK_BYTES - 1));
+      if (candidate.ok) nextUpstream = candidate;
+      else {
+        console.warn('[YtmusicRelay] next chunk rejected:', candidate.status);
+        try { if (candidate.body) await candidate.body.cancel(); } catch (_) {}
+      }
+    } catch (_) {}
+  }
+  const servableEnd = nextUpstream ? finalEnd : firstEnd;
+  res.writeHead(206, {
+    'Content-Type': contentType,
+    'Access-Control-Allow-Origin': '*',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-store',
+    'Content-Length': servableEnd - start + 1,
+    'Content-Range': 'bytes ' + start + '-' + servableEnd + '/' + total,
+    'X-Mineradio-Relay': 'googlevideo',
+  });
+
+  let clientClosed = false;
+  res.once('close', () => { clientClosed = true; });
+  let cursor = firstEnd + 1;
+  try {
+    await pipeGooglevideoChunk(first, res, () => clientClosed);
+    if (nextUpstream) {
+      cursor = Math.min(finalEnd, nextStart + GOOGLEVIDEO_CHUNK_BYTES - 1) + 1;
+      await pipeGooglevideoChunk(nextUpstream, res, () => clientClosed);
+    }
+    while (nextUpstream && cursor <= finalEnd && !clientClosed) {
+      const chunkEnd = Math.min(finalEnd, cursor + GOOGLEVIDEO_CHUNK_BYTES - 1);
+      const upstream = await fetchChunk(cursor, chunkEnd);
+      if (!upstream.ok) {
+        console.warn('[YtmusicRelay] chunk rejected at', cursor, 'status', upstream.status);
+        break;
+      }
+      await pipeGooglevideoChunk(upstream, res, () => clientClosed);
+      cursor = chunkEnd + 1;
+    }
+  } catch (err) {
+    if (!clientClosed) console.warn('[YtmusicRelay] relay interrupted:', err && (err.name || err.message));
+  }
+  if (!clientClosed) {
+    try { res.end(); } catch (_) {}
+  }
+}
+
+async function pipeGooglevideoChunk(upstream, res, isClosed) {
+  if (!upstream || !upstream.body) return;
+  const reader = upstream.body.getReader();
+  try {
+    while (!isClosed || !isClosed()) {
+      const chunk = await readStreamChunkWithTimeout(reader, 15000);
+      if (chunk.done) break;
+      if (!chunk.value || !chunk.value.length) continue;
+      if (!res.write(Buffer.from(chunk.value))) {
+        await new Promise((resolve) => res.once('drain', resolve));
+      }
+    }
+  } finally {
+    try { await reader.cancel(); } catch (_) {}
+  }
 }
 
 function audioContentTypeForUrl(audioUrl, upstreamType) {
@@ -4616,6 +4793,153 @@ async function handlePlatformListenReport(body) {
   });
 }
 
+// YouTube Music often has no lyrics (or only a plain-text shelf without
+// timings). Fall back to a NetEase LRC matched by title + artist so the
+// Mineradio lyric stage gets real timestamps instead of a 3-line placeholder.
+const YTMUSIC_LYRIC_FALLBACK_TTL_MS = 30 * 60 * 1000;
+const ytmusicLyricFallbackCache = new Map();
+function normalizeLyricMatchText(value) {
+  return String(value == null ? '' : value)
+    .toLowerCase()
+    .normalize('NFKC')
+    .replace(/[\s\-_/·,，。.!！?？'"“”‘’()（）\[\]【】]/g, '');
+}
+function scoreNeteaseLyricCandidate(song, name, artist) {
+  song = song || {};
+  const title = normalizeLyricMatchText(song.name);
+  const targetTitle = normalizeLyricMatchText(name);
+  const targetArtist = normalizeLyricMatchText(artist);
+  const songArtist = normalizeLyricMatchText((song.artists || []).map((a) => a && a.name).join(' '));
+  if (!title || !targetTitle) return -999;
+  let score = 0;
+  if (title === targetTitle) score += 70;
+  else if (title.indexOf(targetTitle) >= 0 || targetTitle.indexOf(title) >= 0) score += 20;
+  else return -999;
+  if (targetArtist && songArtist) {
+    if (songArtist.indexOf(targetArtist) >= 0 || targetArtist.indexOf(songArtist) >= 0) {
+      score += 60;
+    } else {
+      // Traditional/Simplified variants (周杰倫 vs 周杰伦) rarely match exactly.
+      const targetChars = new Set(Array.from(targetArtist));
+      let hit = 0;
+      targetChars.forEach((ch) => { if (songArtist.indexOf(ch) >= 0) hit += 1; });
+      const ratio = hit / Math.max(1, targetChars.size);
+      if (ratio >= 0.5) score += 30;
+      else if (ratio >= 0.25) score += 10;
+      else score -= 20;
+    }
+  }
+  if (/翻唱|cover|原唱|伴奏|纯音乐|抖音|女声|男声|remix|dj版|片段/i.test(String(song.name || ''))) score -= 45;
+  const popularity = Number(song.popularity || song.fee || 0) || 0;
+  if (popularity > 0) score += Math.min(10, popularity / 10);
+  return score;
+}
+function lyricFallbackLooksUsable(text) {
+  const lines = String(text || '').split(/\r?\n/)
+    .map((line) => line.replace(/^\s*\[[^\]]*\]/, '').trim())
+    .filter(Boolean);
+  const meaningful = lines.filter((line) => !/^(作词|作曲|编曲|制作人|出品|监制|lyrics?\s*[:：]|composer|arranger|producer|混音|母带)/i.test(line));
+  return meaningful.length >= 4;
+}
+async function fetchQQLyricForYtmusic(name, artist) {
+  const title = String(name || '').trim();
+  if (!title) return null;
+  const cacheKey = 'qq|' + (title + '|' + String(artist || '')).toLowerCase();
+  const cached = ytmusicLyricFallbackCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < YTMUSIC_LYRIC_FALLBACK_TTL_MS) return cached.value;
+  let songs = [];
+  const queries = [title + (artist ? ' ' + String(artist).trim() : ''), title]
+    .map((query) => String(query || '').trim())
+    .filter((query, index, list) => query && list.indexOf(query) === index);
+  const seenSongs = new Set();
+  for (const keywords of queries) {
+    try {
+      const found = await handleQQSearch(keywords, 20, 0);
+      (Array.isArray(found) ? found : []).forEach((song) => {
+        const key = String(song && (song.mid || song.songmid || song.qqId) || '');
+        if (!key || seenSongs.has(key)) return;
+        seenSongs.add(key);
+        songs.push(song);
+      });
+    } catch (err) {
+      console.warn('[YtmusicQQFallback] search failed:', err && err.message);
+    }
+  }
+  songs = (Array.isArray(songs) ? songs : []).slice().sort((a, b) =>
+    scoreNeteaseLyricCandidate(b, title, artist) - scoreNeteaseLyricCandidate(a, title, artist)
+  );
+  for (const song of songs.slice(0, 3)) {
+    const score = scoreNeteaseLyricCandidate(song, title, artist);
+    if (score < 60) continue;
+    try {
+      const result = await handleQQLyric(song.mid || song.songmid, song.qqId);
+      const lrc = String(result && result.lyric || '');
+      if (!lyricFallbackLooksUsable(lrc)) continue;
+      const value = {
+        lyric: lrc,
+        trans: String(result && result.tlyric || ''),
+        matched: { id: song.qqId, mid: song.mid, name: song.name, artist: song.artist, score: score },
+      };
+      ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value });
+      return value;
+    } catch (err) {
+      console.warn('[YtmusicQQFallback] lyric failed:', err && err.message);
+    }
+  }
+  ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value: null });
+  return null;
+}
+async function fetchNeteaseLyricForYtmusic(name, artist) {
+  const title = String(name || '').trim();
+  if (!title) return null;
+  const cacheKey = (title + '|' + String(artist || '')).toLowerCase();
+  const cached = ytmusicLyricFallbackCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < YTMUSIC_LYRIC_FALLBACK_TTL_MS) return cached.value;
+  const queries = [String(artist || '').trim() ? title + ' ' + String(artist).trim() : '', title].filter(Boolean);
+  const candidates = [];
+  const seen = new Set();
+  for (const keywords of queries) {
+    try {
+      const response = await search({ keywords, limit: 30 });
+      const songs = response && response.body && response.body.result && response.body.result.songs;
+      (Array.isArray(songs) ? songs : []).forEach((song) => {
+        if (!song || !song.id || seen.has(String(song.id))) return;
+        seen.add(String(song.id));
+        candidates.push(song);
+      });
+    } catch (err) {
+      console.warn('[YtmusicLyricFallback] search failed:', err && err.message);
+    }
+  }
+  candidates.sort((a, b) => scoreNeteaseLyricCandidate(b, title, artist) - scoreNeteaseLyricCandidate(a, title, artist));
+  for (const candidate of candidates.slice(0, 4)) {
+    const score = scoreNeteaseLyricCandidate(candidate, title, artist);
+    if (score < 60) continue;
+    try {
+      const response = await lyric({ id: candidate.id });
+      const body = response && response.body || {};
+      const lrc = String(body.lrc && body.lrc.lyric || '');
+      if (!lrc.trim()) continue;
+      const value = {
+        lyric: lrc,
+        trans: String(body.tlyric && body.tlyric.lyric || ''),
+        matched: {
+          id: String(candidate.id),
+          name: candidate.name || '',
+          artist: (candidate.artists || []).map((a) => a && a.name).filter(Boolean).join(' / '),
+          score: score,
+        },
+      };
+      ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value });
+      return value;
+    } catch (err) {
+      console.warn('[YtmusicLyricFallback] lyric failed:', candidate.id, err && err.message);
+    }
+  }
+  ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value: null });
+  return null;
+}
+
 // ====================================================================
 //  HTTP Server
 // ====================================================================
@@ -4691,6 +5015,11 @@ const server = http.createServer(async (req, res) => {
         albumRead: false, albumCollect: qishuiCookieHasLogin(qishuiCookie),
         commentsRead: qishuiCookieHasLogin(qishuiCookie), commentsWrite: qishuiCookieHasLogin(qishuiCookie),
         recentPlayReport: qishuiCookieHasLogin(qishuiCookie), listenReport: false,
+      },
+      ytmusic: {
+        search: true, playlists: true, likeRead: false, likeWrite: false,
+        albumRead: true, albumCollect: false, commentsRead: false, commentsWrite: false,
+        listenReport: false,
       },
     });
     return;
@@ -5554,6 +5883,170 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       console.error('[QishuiLyric]', err);
       sendJSON(res, { provider: 'qishui', error: err.message, lyric: '', tlyric: '' }, 500);
+    }
+    return;
+  }
+
+  // ---------- YouTube Music ----------
+  if (pn === '/api/ytmusic/status' || pn === '/api/ytmusic/login/status') {
+    try {
+      sendJSON(res, await getYtmusicStatus({ verify: true }));
+    } catch (err) {
+      console.error('[YtmusicStatus]', err);
+      sendJSON(res, { provider: 'ytmusic', configured: false, loggedIn: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/login/start') {
+    try {
+      sendJSON(res, await startYtmusicDeviceLogin());
+    } catch (err) {
+      console.error('[YtmusicDeviceLogin]', err);
+      sendJSON(res, {
+        provider: 'ytmusic',
+        ok: false,
+        error: err && err.code || 'YTMUSIC_DEVICE_LOGIN_FAILED',
+        message: err && err.message || '生成 Google 登录码失败，请稍后重试。',
+      }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/login/check') {
+    try {
+      const token = String(url.searchParams.get('token') || '').trim();
+      sendJSON(res, await checkYtmusicDeviceLogin(token));
+    } catch (err) {
+      console.error('[YtmusicDeviceLoginCheck]', err);
+      sendJSON(res, {
+        provider: 'ytmusic',
+        loggedIn: false,
+        error: err && err.code || 'YTMUSIC_DEVICE_CHECK_FAILED',
+        message: err && err.message || '查询 Google 登录状态失败。',
+      }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/login/cookie') {
+    try {
+      const body = await readRequestBody(req);
+      const raw = body.cookie || body.data || body.text || '';
+      const result = await loginYtmusicWithCookie(raw);
+      sendJSON(res, result, result && result.ok === false ? 400 : 200);
+    } catch (err) {
+      console.error('[YtmusicLoginCookie]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, loggedIn: false, error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/logout') {
+    try {
+      sendJSON(res, await logoutYtmusic());
+    } catch (err) {
+      console.error('[YtmusicLogout]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/search') {
+    try {
+      const kw = url.searchParams.get('keywords') || '';
+      const limit = Math.max(4, Math.min(30, parseInt(url.searchParams.get('limit') || '12', 10) || 12));
+      const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+      const fetched = await handleYtmusicSearch(kw, limit + 1, offset);
+      const songs = fetched.slice(0, limit);
+      const hasMore = fetched.length > limit;
+      sendJSON(res, { provider: 'ytmusic', songs, offset, limit, nextOffset: offset + songs.length, hasMore });
+    } catch (err) {
+      console.error('[YtmusicSearch]', err);
+      sendJSON(res, { provider: 'ytmusic', error: err.message, message: err.message, songs: [] }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/user/playlists') {
+    try {
+      sendJSON(res, await handleYtmusicUserPlaylists());
+    } catch (err) {
+      console.error('[YtmusicPlaylists]', err);
+      sendJSON(res, { provider: 'ytmusic', playlists: [], total: 0, error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/playlist/tracks') {
+    try {
+      const id = url.searchParams.get('id') || url.searchParams.get('playlistId') || '';
+      const limit = Math.max(1, Math.min(200, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
+      const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+      sendJSON(res, await handleYtmusicPlaylistTracks(id, limit, offset));
+    } catch (err) {
+      console.error('[YtmusicPlaylistTracks]', err);
+      sendJSON(res, { provider: 'ytmusic', tracks: [], songs: [], total: 0, error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/album/detail') {
+    try {
+      const id = url.searchParams.get('id') || url.searchParams.get('albumId') || '';
+      sendJSON(res, await handleYtmusicAlbumDetail(id));
+    } catch (err) {
+      console.error('[YtmusicAlbum]', err);
+      sendJSON(res, { provider: 'ytmusic', album: null, songs: [], error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/song/url') {
+    try {
+      sendJSON(res, await handleYtmusicSongUrl({
+        id: url.searchParams.get('id') || url.searchParams.get('videoId') || '',
+        quality: url.searchParams.get('quality') || '',
+      }));
+    } catch (err) {
+      console.error('[YtmusicSongUrl]', err);
+      sendJSON(res, { provider: 'ytmusic', url: '', playable: false, error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/lyric') {
+    try {
+      const id = url.searchParams.get('id') || url.searchParams.get('videoId') || '';
+      let duration = Math.max(0, parseInt(url.searchParams.get('duration') || '0', 10) || 0);
+      // Older renderers sent seconds; normalize to milliseconds.
+      if (duration > 0 && duration < 1000) duration *= 1000;
+      const name = url.searchParams.get('name') || '';
+      const artist = url.searchParams.get('artist') || '';
+      let result = await handleYtmusicLyric(id, duration);
+      if (name) {
+        const qqFallback = await fetchQQLyricForYtmusic(name, artist).catch((err) => {
+          console.warn('[YtmusicQQFallback]', err && err.message);
+          return null;
+        });
+        const fallback = qqFallback || await fetchNeteaseLyricForYtmusic(name, artist).catch((err) => {
+          console.warn('[YtmusicLyricFallback]', err && err.message);
+          return null;
+        });
+        if (fallback && fallback.lyric) {
+          result = Object.assign({}, result, {
+            lyric: fallback.lyric,
+            trans: fallback.trans,
+            source: qqFallback ? 'qq-fallback' : 'netease-fallback',
+            timed: true,
+            matched: fallback.matched,
+          });
+        }
+      }
+      sendJSON(res, result);
+    } catch (err) {
+      console.error('[YtmusicLyric]', err);
+      sendJSON(res, { provider: 'ytmusic', error: err.message, lyric: '', trans: '' }, 500);
     }
     return;
   }
@@ -6648,6 +7141,10 @@ const server = http.createServer(async (req, res) => {
           sendAudioBuffer(res, decrypted.buffer, decrypted.contentType, range);
           return;
         }
+      }
+      if (isGooglevideoAudioUrl(audioUrl)) {
+        await relayGooglevideoAudio(req, res, audioUrl);
+        return;
       }
       const hdr = audioProxyHeadersFor(audioUrl, range);
       const up = await fetchWithTimeout(audioUrl, { headers: hdr }, 9000);

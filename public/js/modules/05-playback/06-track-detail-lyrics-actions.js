@@ -11,6 +11,7 @@ function songDurationLabel(song) {
 function songSourceLabel(song) {
   if (!song) return '未知';
   if (song.provider === 'spotify' || song.source === 'spotify' || song.type === 'spotify' || song.spotifyId || song.spotifyUri) return 'Spotify';
+  if (song.provider === 'ytmusic' || song.source === 'ytmusic' || song.type === 'ytmusic') return 'YouTube Music';
   if (song.provider === 'qq' || song.source === 'qq' || song.type === 'qq') return 'QQ 音乐';
   if (song.provider === 'qishui' || song.source === 'qishui' || song.type === 'qishui') return '汽水音乐';
   if (song.provider === 'kugou' || song.source === 'kugou' || song.type === 'kugou' || song.hash || song.audioHash) return '酷狗音乐';
@@ -95,6 +96,10 @@ function currentAlbumKey(song) {
     var qishuiAlbumId = song.albumId || song.album_id || '';
     return qishuiAlbumId ? 'qishui:' + qishuiAlbumId : '';
   }
+  if (provider === 'ytmusic') {
+    var ytmusicAlbumId = song.albumId || song.album_id || song.ytmusicAlbumId || '';
+    return ytmusicAlbumId ? 'ytmusic:' + ytmusicAlbumId : '';
+  }
   return '';
 }
 function albumDetailUrlForSong(song) {
@@ -110,6 +115,10 @@ function albumDetailUrlForSong(song) {
   if (provider === 'netease') {
     var albumId = song && (song.albumId || song.album_id || '');
     return albumId ? '/api/album/detail?id=' + encodeURIComponent(albumId) + '&limit=120' : '';
+  }
+  if (provider === 'ytmusic') {
+    var ytmusicAlbumId = song && (song.albumId || song.album_id || song.ytmusicAlbumId || '');
+    return ytmusicAlbumId ? '/api/ytmusic/album/detail?id=' + encodeURIComponent(ytmusicAlbumId) + '&limit=120' : '';
   }
   return '';
 }
@@ -1184,12 +1193,21 @@ var SONG_ACCOUNT_ACTION_ADAPTERS = {
     collect: false,
     createPlaylist: false,
     readOnly: true
+  },
+  ytmusic: {
+    provider: 'ytmusic',
+    label: 'YouTube Music',
+    like: false,
+    collect: false,
+    createPlaylist: false,
+    readOnly: true
   }
 };
 function songAccountProvider(song) {
   if (!song || song.type === 'local' || song.type === 'podcast' || song.source === 'podcast') return 'local';
   if (typeof songProviderKey === 'function') return songProviderKey(song);
   if (song.provider === 'spotify' || song.source === 'spotify' || song.type === 'spotify' || song.spotifyId || song.spotifyUri) return 'spotify';
+  if (song.provider === 'ytmusic' || song.source === 'ytmusic' || song.type === 'ytmusic') return 'ytmusic';
   if (song.provider === 'qq' || song.source === 'qq' || song.type === 'qq') return 'qq';
   if (song.provider === 'qishui' || song.source === 'qishui' || song.type === 'qishui') return 'qishui';
   if (song.provider === 'kugou' || song.source === 'kugou' || song.type === 'kugou' || song.hash || song.audioHash) return 'kugou';
@@ -1234,9 +1252,10 @@ function songAccountStateKey(song) {
 }
 function playlistAccountProvider(playlist) {
   var provider = String(playlist && (playlist.provider || playlist.source) || '').toLowerCase();
-  return /^(mineradio|netease|qq|kugou|qishui|spotify)$/.test(provider) ? provider : 'netease';
+  return /^(mineradio|netease|qq|kugou|qishui|ytmusic|spotify)$/.test(provider) ? provider : 'netease';
 }
 function songAccountLoginStatus(provider) {
+  if (provider === 'ytmusic') return ytmusicLoginStatus || {};
   if (provider === 'spotify') return spotifyLoginStatus || {};
   if (provider === 'qishui') return qishuiLoginStatus || {};
   if (provider === 'kugou') return kugouLoginStatus || {};
@@ -1253,6 +1272,7 @@ function songAccountUnsupportedMessage(provider, action) {
   var adapter = songAccountAdapter(provider);
   if (adapter && adapter.readOnly) return adapter.label + '当前仅支持读取账号收藏，暂不支持写回';
   if (provider === 'qishui') return '汽水音乐当前会话暂不支持此账号操作';
+  if (provider === 'ytmusic') return 'YouTube Music 当前为播放/歌单接入，暂不支持红心写回';
   if (provider === 'local') return '本地文件暂不支持同步' + (action === 'collect' ? '到歌单' : '红心');
   return (adapter && adapter.label || '当前平台') + '暂不支持此操作';
 }

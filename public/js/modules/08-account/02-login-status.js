@@ -118,7 +118,7 @@ async function refreshLoginStatus(force) {
       syncLikeStatusForSongs(playQueue.concat(playlist || []));
     } else {
       neteasePlaylists = [];
-      userPlaylists = (builtInPlaylists || []).concat(qqPlaylists || [], kugouPlaylists || [], qishuiPlaylists || [], spotifyPlaylists || []);
+      userPlaylists = (builtInPlaylists || []).concat(qqPlaylists || [], kugouPlaylists || [], qishuiPlaylists || [], ytmusicPlaylists || [], spotifyPlaylists || []);
       playlistCatalogRevision += 1;
       myPodcastCollections = [];
       myPodcastItems = {};
@@ -450,6 +450,68 @@ function startQishuiLoginStatusAutoRefresh() {
   qishuiLoginAutoRefreshTimer = setInterval(function () {
     refreshQishuiLoginStatus().catch(function (e) { console.warn('Qishui login auto refresh failed:', e); });
   }, 45000);
+}
+
+function normalizeYtmusicLoginStatus(info) {
+  var fallback = {
+    provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false,
+    cookieConfigured: false, preview: false, nickname: 'YouTube Music', userId: '',
+    avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false,
+    libraryReady: false, searchReady: true, publicCatalog: true, stale: false, capabilities: {}
+  };
+  var capabilities = info && info.capabilities || {};
+  var loggedIn = !!(info && info.loggedIn);
+  return Object.assign({}, fallback, info || {}, {
+    provider: 'ytmusic',
+    loggedIn: loggedIn,
+    configured: !!(info && (info.configured || loggedIn)),
+    oauthConfigured: !!(info && info.oauthConfigured),
+    cookieConfigured: !!(info && info.cookieConfigured),
+    nickname: info && info.nickname || fallback.nickname,
+    userId: info && (info.userId || info.channelId) || '',
+    avatar: info && info.avatar || '',
+    libraryReady: !!(info && info.libraryReady),
+    libraryNeedsCookie: !!(info && info.libraryNeedsCookie),
+    searchReady: !!(info && info.searchReady !== false),
+    publicCatalog: !!(!info || info.publicCatalog !== false),
+    capabilities: capabilities,
+    stale: !!(info && info.stale)
+  });
+}
+async function refreshYtmusicLoginStatus() {
+  try {
+    var info = await apiJson('/api/ytmusic/status?t=' + Date.now(), { timeoutMs: 20000 });
+    var prevLogged = !!ytmusicLoginStatus.loggedIn;
+    ytmusicLoginStatus = normalizeYtmusicLoginStatus(info);
+    if (!ytmusicLoginStatus.loggedIn) {
+      if (prevLogged || ytmusicLoginWasLoggedIn) showToast('YouTube Music 登录已失效，请重新授权');
+      ytmusicPlaylists = [];
+      userPlaylists = userPlaylists.filter(function (pl) { return pl && pl.provider !== 'ytmusic'; });
+      playlistCatalogRevision += 1;
+      homeDiscoverState.loaded = false;
+    } else if (ytmusicLoginStatus.libraryReady && !userPlaylists.some(function (pl) { return pl && pl.provider === 'ytmusic'; })) {
+      homeDiscoverState.loaded = false;
+      homeDiscoverState.loggedIn = true;
+      refreshUserPlaylists(true);
+    }
+    ytmusicLoginWasLoggedIn = !!ytmusicLoginStatus.loggedIn;
+    if (!hasPlatformLogin(activeAccountProvider)) activeAccountProvider = firstLoggedProvider();
+    renderUserBtn();
+    return ytmusicLoginStatus;
+  } catch (e) {
+    console.warn('YouTube Music login status failed:', e);
+    ytmusicLoginStatus = normalizeYtmusicLoginStatus(ytmusicLoginStatus && ytmusicLoginStatus.loggedIn
+      ? Object.assign({}, ytmusicLoginStatus, { stale: true })
+      : null);
+    renderUserBtn();
+    return ytmusicLoginStatus;
+  }
+}
+function startYtmusicLoginStatusAutoRefresh() {
+  if (ytmusicLoginAutoRefreshTimer) clearInterval(ytmusicLoginAutoRefreshTimer);
+  ytmusicLoginAutoRefreshTimer = setInterval(function () {
+    refreshYtmusicLoginStatus().catch(function (e) { console.warn('YouTube Music login auto refresh failed:', e); });
+  }, 60000);
 }
 
 function normalizeSpotifyLoginStatus(info) {

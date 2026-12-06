@@ -25,6 +25,8 @@ win-unpacked/
 .qishui-oauth.json
 .qishui-qr-identity.json
 .qishui-qr-login.json
+.ytmusic-oauth.json
+.ytmusic-cookie
 .spotify-credentials.json
 spotify-credentials.json
 .spotify-token.json

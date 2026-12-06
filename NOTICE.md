@@ -10,6 +10,7 @@ Mineradio 使用了以下第三方项目或服务。各项目版权归其原作�
 - music-tempo
 - NeteaseCloudMusicApi
 - mpg123-decoder
+- youtubei.js (MIT) — YouTube / YouTube Music Innertube client used by the optional YouTube Music provider
 
 ## Community Contributions
 
@@ -20,9 +21,9 @@ Mineradio 使用了以下第三方项目或服务。各项目版权归其原作�
 
 ## Third-party Services
 
-Mineradio 可能与网易云音乐、QQ 音乐等第三方音乐服务进行用户自有账号相关的本地客户端交互。
+Mineradio 可能与网易云音乐、QQ 音乐、YouTube Music 等第三方音乐服务进行用户自有账号相关的本地客户端交互。
 
-Mineradio 不是任何音乐平台的官方客户端，也不隶属于网易云音乐、QQ 音乐或腾讯音乐娱乐集团。请用户自行遵守对应平台的服务协议、版权规则和会员权益规则。
+Mineradio 不是任何音乐平台的官方客户端，也不隶属于网易云音乐、QQ 音乐、腾讯音乐娱乐集团或 Google LLC。请用户自行遵守对应平台的服务协议、版权规则和会员权益规则。YouTube Music 接入仅用于播放用户自己账号可访问的内容，不提供绕过付费、破解音质或重新分发音乐内容的能力。
 
 ## Original Design
 

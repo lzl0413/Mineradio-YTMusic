@@ -1,7 +1,7 @@
 var loginRefreshRequestSeq = 0;
 var loginWorkflowDrag = null;
 var LOGIN_WORKFLOW_CONNECTION_STORE_KEY = 'mineradio-login-workflow-connections-v1';
-var LOGIN_WORKFLOW_PROVIDERS = ['netease', 'qq', 'kugou', 'qishui'];
+var LOGIN_WORKFLOW_PROVIDERS = ['netease', 'qq', 'kugou', 'qishui', 'ytmusic'];
 var loginWorkflowPendingProvider = '';
 var loginWorkflowVerifiedSession = {};
 var loginProviderPointer = null;
@@ -20,6 +20,7 @@ function isLoginRefreshCurrent(provider, seq) {
 }
 
 function normalizeLoginProviderKey(provider) {
+  if (provider === 'ytmusic') return 'ytmusic';
   return provider === 'qq' ? 'qq' : (provider === 'kugou' ? 'kugou' : (provider === 'qishui' ? 'qishui' : 'netease'));
 }
 function loginProviderSupportsCookieMode(provider) {
@@ -28,6 +29,7 @@ function loginProviderSupportsCookieMode(provider) {
 }
 function loginProviderOfficialModeText(provider) {
   provider = normalizeLoginProviderKey(provider);
+  if (provider === 'ytmusic') return { title: 'Google', sub: '设备码授权' };
   if (provider === 'spotify') return { title: 'OAuth', sub: '弹出 Spotify 授权窗口' };
   if (provider === 'qishui') return { title: '扫码', sub: '使用抖音 App 官方授权' };
   if (provider === 'kugou') return { title: '官网', sub: '弹出酷狗官方窗口' };
@@ -38,6 +40,7 @@ function setManualCookieOpenForProvider(provider, open) {
   if (provider === 'netease') neteaseManualCookieOpen = !!open;
   else if (provider === 'qq') qqManualCookieOpen = !!open;
   else if (provider === 'kugou') kugouManualCookieOpen = !!open;
+  else if (provider === 'ytmusic') ytmusicManualCookieOpen = !!open;
   else if (provider === 'qishui') qishuiManualCookieOpen = false;
 }
 function isManualCookieOpenForProvider(provider) {
@@ -45,6 +48,7 @@ function isManualCookieOpenForProvider(provider) {
   if (provider === 'netease') return !!neteaseManualCookieOpen;
   if (provider === 'qq') return !!qqManualCookieOpen;
   if (provider === 'kugou') return !!kugouManualCookieOpen;
+  if (provider === 'ytmusic') return !!ytmusicManualCookieOpen;
   if (provider === 'qishui') return false;
   return false;
 }
@@ -198,7 +202,7 @@ function selectLoginProviderNode(provider) {
   }
   provider = normalizeLoginProviderKey(provider);
   setLoginProvider(provider, true);
-  setLoginAuthDrawerOpen(hasLoginWorkflowConnection(provider) || loginWorkflowPendingProvider === provider);
+  setLoginAuthDrawerOpen(provider === 'ytmusic' || hasLoginWorkflowConnection(provider) || loginWorkflowPendingProvider === provider);
   updateLoginProviderUi();
 }
 function connectLoginProviderToMr(provider) {
@@ -588,7 +592,7 @@ async function showLoginModal(opts) {
 }
 function resumeLoginModalAfterGate() {
   bindLoginWorkflowPointerEvents();
-  setLoginAuthDrawerOpen(false);
+  setLoginAuthDrawerOpen(loginProvider === 'ytmusic');
   updateLoginProviderUi();
   scheduleLoginWorkflowEdges('open');
 }
@@ -886,6 +890,312 @@ function openQishuiPublicSearch() {
   }
   showToast('汽水搜索已切换为匹配源');
 }
+function ytmusicLoginStatusText(info) {
+  info = info || ytmusicLoginStatus || {};
+  if (info.stale) return 'YouTube Music 连接暂时不可用，账号状态待同步';
+  if (info.loggedIn) return 'YouTube Music 已登录 · ' + (info.nickname || 'Google 账号') + (info.libraryReady ? ' / 资料库可读' : (info.libraryNeedsCookie ? ' / 音乐库需浏览器登录' : ' / 资料库待验证'));
+  if (ytmusicDeviceLogin.busy) return '正在向 Google 申请登录码…';
+  if (ytmusicDeviceLogin.userCode) {
+    var left = Math.max(0, Math.round((ytmusicDeviceLogin.expiresAt - Date.now()) / 1000));
+    var mins = Math.floor(left / 60);
+    var secs = left % 60;
+    return '等待 Google 授权 · 代码 ' + ytmusicDeviceLogin.userCode + ' · 剩余 ' + mins + '分' + (secs < 10 ? '0' : '') + secs + '秒';
+  }
+  return '点击「生成登录码」，在 Google 授权页输入设备码即可登录';
+}
+function stopYtmusicDevicePoll() {
+  ytmusicDevicePollGeneration += 1;
+  ytmusicDevicePollBusy = false;
+  if (ytmusicDevicePollTimer) {
+    clearTimeout(ytmusicDevicePollTimer);
+    ytmusicDevicePollTimer = 0;
+  }
+}
+function scheduleYtmusicDevicePoll(generation, delay) {
+  if (ytmusicDevicePollTimer) clearTimeout(ytmusicDevicePollTimer);
+  ytmusicDevicePollTimer = setTimeout(function () {
+    ytmusicDevicePollTimer = 0;
+    pollYtmusicDeviceLogin(generation);
+  }, Math.max(1200, Number(delay) || 5000));
+}
+async function pollYtmusicDeviceLogin(generation) {
+  if (generation !== ytmusicDevicePollGeneration) return;
+  if (loginProvider !== 'ytmusic' || !ytmusicDeviceLogin.token) return;
+  if (ytmusicDevicePollBusy) return;
+  ytmusicDevicePollBusy = true;
+  var statusEl = document.getElementById('qr-status');
+  try {
+    var result = await apiJson('/api/ytmusic/login/check?token=' + encodeURIComponent(ytmusicDeviceLogin.token) + '&t=' + Date.now(), { timeoutMs: 25000 });
+    if (generation !== ytmusicDevicePollGeneration || loginProvider !== 'ytmusic') return;
+    if (result && result.loggedIn) {
+      stopYtmusicDevicePoll();
+      ytmusicLoginStatus = normalizeYtmusicLoginStatus(result);
+      activeAccountProvider = 'ytmusic';
+      ytmusicManualCookieOpen = false;
+      markLoginWorkflowConnected('ytmusic');
+      renderUserBtn();
+      if (ytmusicLoginStatus.libraryReady) {
+        refreshUserPlaylists(true);
+        loadHomeDiscover(true);
+        showToast('YouTube Music 已登录: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
+        setTimeout(function () { closeLoginModal(); }, 600);
+      } else {
+        updateLoginProviderUi();
+        showToast('设备码登录成功；读取音乐库请点「浏览器登录（读音乐库）」');
+        if (statusEl) {
+          statusEl.textContent = '设备码登录成功。要读取音乐库和会员 256k 音质，请点「浏览器登录（读音乐库）」再登录一次。';
+          statusEl.className = 'scan';
+        }
+      }
+      return;
+    }
+    if (result && result.error) {
+      stopYtmusicDevicePoll();
+      if (statusEl) { statusEl.textContent = result.message || 'Google 授权失败，请重新生成登录码'; statusEl.className = 'fail'; }
+      ytmusicDeviceLogin.userCode = '';
+      ytmusicDeviceLogin.token = '';
+      updateLoginProviderUi();
+      return;
+    }
+    if (statusEl) { statusEl.textContent = ytmusicLoginStatusText(); statusEl.className = 'scan'; }
+    scheduleYtmusicDevicePoll(generation, 5000);
+  } catch (e) {
+    if (generation !== ytmusicDevicePollGeneration) return;
+    console.warn('YouTube Music device poll failed:', e);
+    if (statusEl) { statusEl.textContent = '登录状态检查失败，正在重试…'; statusEl.className = 'fail'; }
+    scheduleYtmusicDevicePoll(generation, 8000);
+  } finally {
+    ytmusicDevicePollBusy = false;
+  }
+}
+function openYtmusicDevicePage() {
+  var target = ytmusicDeviceLogin.verificationUrl || 'https://www.google.com/device';
+  try { window.open(target, '_blank', 'noopener'); } catch (e) { }
+}
+function copyYtmusicDeviceCode() {
+  var code = String(ytmusicDeviceLogin.userCode || '').trim();
+  if (!code) { showToast('先生成登录码'); return; }
+  var api = window.desktopWindow;
+  if (api && typeof api.copyText === 'function') {
+    api.copyText(code);
+    showToast('登录码已复制: ' + code);
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(function () { showToast('登录码已复制: ' + code); }, function () { showToast(code); });
+    return;
+  }
+  showToast('登录码: ' + code);
+}
+async function startYtmusicDeviceLogin() {
+  if (ytmusicDeviceLogin.busy) return;
+  stopYtmusicDevicePoll();
+  ytmusicDeviceLogin.busy = true;
+  updateLoginProviderUi();
+  var statusEl = document.getElementById('qr-status');
+  if (statusEl) { statusEl.textContent = '正在向 Google 申请登录码…'; statusEl.className = 'preview'; }
+  try {
+    var result = await apiJson('/api/ytmusic/login/start?t=' + Date.now(), { timeoutMs: 30000 });
+    if (!result || !result.userCode) {
+      throw new Error((result && (result.message || result.error)) || 'Google 登录码生成失败');
+    }
+    ytmusicDeviceLogin = {
+      token: String(result.token || ''),
+      userCode: String(result.userCode || ''),
+      verificationUrl: String(result.verificationUrl || 'https://www.google.com/device'),
+      qrcode: String(result.qrcode || ''),
+      expiresAt: Date.now() + Math.max(60, Number(result.expiresIn) || 1800) * 1000,
+      busy: false,
+    };
+    var generation = ++ytmusicDevicePollGeneration;
+    scheduleYtmusicDevicePoll(generation, Math.max(3, Number(result.interval) || 5) * 1000);
+  } catch (e) {
+    if (statusEl) { statusEl.textContent = e && e.message ? e.message : 'Google 登录码生成失败'; statusEl.className = 'fail'; }
+  } finally {
+    ytmusicDeviceLogin.busy = false;
+    updateLoginProviderUi();
+  }
+}
+async function submitYtmusicCookieLogin() {
+  if (ytmusicDeviceLogin.busy) return;
+  var input = document.getElementById('qq-cookie-input');
+  var statusEl = document.getElementById('qr-status');
+  var saveBtn = document.getElementById('qq-cookie-save-btn');
+  var cookie = input ? input.value.trim() : '';
+  if (!cookie) {
+    if (statusEl) { statusEl.textContent = '先粘贴 music.youtube.com 的完整 Cookie'; statusEl.className = 'fail'; }
+    return;
+  }
+  ytmusicDeviceLogin.busy = true;
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.classList.add('busy'); }
+  if (statusEl) { statusEl.textContent = '正在校验 YouTube Music 会话…'; statusEl.className = 'preview'; }
+  try {
+    var info = await apiJson('/api/ytmusic/login/cookie', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie: cookie }),
+      timeoutMs: 35000
+    });
+    if (!info || info.loggedIn !== true) {
+      throw new Error((info && (info.message || info.error)) || 'Cookie 校验未通过');
+    }
+    ytmusicLoginStatus = normalizeYtmusicLoginStatus(info);
+    activeAccountProvider = 'ytmusic';
+    ytmusicManualCookieOpen = false;
+    if (input) input.value = '';
+    markLoginWorkflowConnected('ytmusic');
+    renderUserBtn();
+    refreshUserPlaylists(true);
+    loadHomeDiscover(true);
+    if (statusEl) { statusEl.textContent = 'YouTube Music 会话已保存'; statusEl.className = 'scan'; }
+    showToast('YouTube Music 已登录: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
+    setTimeout(function () { closeLoginModal(); }, 600);
+  } catch (e) {
+    if (statusEl) { statusEl.textContent = e && e.message ? e.message : 'YouTube Music Cookie 保存失败'; statusEl.className = 'fail'; }
+  } finally {
+    ytmusicDeviceLogin.busy = false;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.classList.remove('busy'); }
+    updateLoginProviderUi();
+  }
+}
+async function openYtmusicBrowserLogin() {
+  if (ytmusicDeviceLogin.busy) return;
+  var api = window.desktopWindow;
+  var statusEl = document.getElementById('qr-status');
+  if (!api || typeof api.openYtmusicMusicLogin !== 'function') {
+    setManualCookieOpenForProvider('ytmusic', true);
+    updateLoginProviderUi();
+    if (statusEl) {
+      statusEl.textContent = '当前环境不支持自动网页登录，请在下方手动导入 Cookie。';
+      statusEl.className = 'fail';
+    }
+    return;
+  }
+  ytmusicDeviceLogin.busy = true;
+  updateLoginProviderUi();
+  if (statusEl) {
+    statusEl.textContent = '已打开 YouTube Music 登录窗口，请在窗口里用 Google 账号登录…';
+    statusEl.className = 'preview';
+  }
+  try {
+    var result = await api.openYtmusicMusicLogin();
+    if (!result || !result.ok || !result.cookie) {
+      throw new Error((result && (result.message || result.error)) || 'YouTube Music 登录未完成');
+    }
+    if (statusEl) {
+      statusEl.textContent = '正在保存音乐库会话并读取歌单…';
+      statusEl.className = 'preview';
+    }
+    var info = await apiJson('/api/ytmusic/login/cookie', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie: result.cookie }),
+      timeoutMs: 35000
+    });
+    if (!info || info.loggedIn !== true) {
+      throw new Error((info && (info.message || info.error)) || '音乐库会话校验未通过');
+    }
+    ytmusicLoginStatus = normalizeYtmusicLoginStatus(info);
+    activeAccountProvider = 'ytmusic';
+    ytmusicManualCookieOpen = false;
+    markLoginWorkflowConnected('ytmusic');
+    renderUserBtn();
+    if (ytmusicLoginStatus.libraryReady) refreshUserPlaylists(true);
+    updateLoginProviderUi();
+    showToast('YouTube Music 音乐库已连接: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
+    setTimeout(function () { closeLoginModal(); }, 800);
+  } catch (e) {
+    var message = e && e.message ? e.message : 'YouTube Music 音乐库登录失败';
+    if (statusEl) {
+      statusEl.textContent = message;
+      statusEl.className = 'fail';
+    }
+    if (typeof showToast === 'function') showToast(message);
+  } finally {
+    ytmusicDeviceLogin.busy = false;
+    updateLoginProviderUi();
+  }
+}
+function renderYtmusicLoginUi(meta) {
+  var manualOpen = isManualCookieOpenForProvider('ytmusic');
+  var loggedIn = !!(ytmusicLoginStatus && ytmusicLoginStatus.loggedIn);
+  var title = document.getElementById('login-modal-title');
+  var desc = document.getElementById('login-modal-desc');
+  var shell = document.getElementById('qr-shell');
+  var img = document.getElementById('qr-img');
+  var statusEl = document.getElementById('qr-status');
+  var refreshBtn = document.getElementById('refresh-qr-btn');
+  var qqPanel = document.getElementById('qq-cookie-panel');
+  var qqToggle = document.getElementById('qq-cookie-toggle-btn');
+  var qqInput = document.getElementById('qq-cookie-input');
+  var qqNote = qqPanel ? qqPanel.querySelector('.qq-cookie-note') : null;
+  var qqCard = document.getElementById('qq-web-login-card');
+  var saveBtn = document.getElementById('qq-cookie-save-btn');
+  var devicePanel = document.getElementById('ytmusic-device-panel');
+  var codeEl = document.getElementById('ytmusic-device-code');
+  var drawerEl = document.getElementById('login-auth-drawer');
+  if (drawerEl) drawerEl.classList.remove('spotify-mode');
+  var panelEl = document.querySelector('#login-modal .dual-login-modal');
+  if (panelEl) panelEl.classList.remove('spotify-setup-open');
+  ['netease', 'qq', 'kugou', 'qishui', 'ytmusic'].forEach(function (provider) {
+    var node = document.getElementById('login-provider-' + provider);
+    if (node) node.classList.toggle('active', provider === 'ytmusic');
+  });
+  if (title) title.textContent = '登录 YouTube Music';
+  if (desc) desc.innerHTML = '设备码只用于登录（可搜索、播放）。要读取 <b>音乐库歌单</b> 和使用 <b>会员 256k 音质</b>，请点「浏览器登录（读音乐库）」，用 Google 账号登录一次。';
+  if (devicePanel) devicePanel.classList.toggle('show', !manualOpen);
+  if (shell) {
+    shell.classList.remove('web-login-preview', 'qq-preview', 'netease-preview');
+    shell.classList.toggle('ytmusic-preview', !manualOpen);
+  }
+  if (img) {
+    if (!manualOpen && ytmusicDeviceLogin.qrcode) {
+      img.src = ytmusicDeviceLogin.qrcode;
+      img.alt = 'Google 设备授权二维码';
+    } else if (!manualOpen && !ytmusicDeviceLogin.qrcode) {
+      img.removeAttribute('src');
+      img.alt = '';
+    }
+  }
+  if (codeEl) codeEl.textContent = ytmusicDeviceLogin.userCode || '----';
+  if (statusEl) {
+    statusEl.className = loggedIn ? 'scan' : (ytmusicDeviceLogin.userCode ? 'scan' : 'preview');
+    var statusText = ytmusicLoginStatusText();
+    if (loggedIn && !ytmusicLoginStatus.libraryReady) {
+      statusText += ' · 音乐库/会员音质请点「浏览器登录」';
+    }
+    statusEl.textContent = manualOpen ? '从 music.youtube.com 复制 Cookie 后粘贴到下方' : statusText;
+  }
+  if (qqPanel) qqPanel.classList.toggle('show', manualOpen);
+  if (qqToggle) {
+    qqToggle.classList.add('show');
+    qqToggle.textContent = manualOpen ? '收起导入' : 'Cookie 导入';
+    qqToggle.onclick = toggleQQCookiePanel;
+  }
+  if (qqInput) qqInput.placeholder = 'SID=...; HSID=...; SSID=...; SAPISID=...; __Secure-3PSID=...';
+  if (qqNote) qqNote.textContent = '从 music.youtube.com 已登录页面复制完整 Cookie。';
+  if (saveBtn) {
+    saveBtn.textContent = '保存 Cookie';
+    saveBtn.disabled = !!ytmusicDeviceLogin.busy;
+    saveBtn.onclick = submitYtmusicCookieLogin;
+  }
+  if (qqCard) {
+    qqCard.style.display = '';
+    qqCard.disabled = !!ytmusicDeviceLogin.busy;
+    var mark = qqCard.querySelector('b');
+    var label = qqCard.querySelector('span');
+    if (mark) mark.textContent = 'YT';
+    if (label) label.textContent = ytmusicLoginStatus.libraryReady ? '重新登录音乐库' : '浏览器登录（读音乐库）';
+    qqCard.onclick = openYtmusicBrowserLogin;
+  }
+  if (refreshBtn) {
+    refreshBtn.disabled = !!ytmusicDeviceLogin.busy;
+    refreshBtn.textContent = ytmusicDeviceLogin.busy ? '正在生成…' : (ytmusicDeviceLogin.userCode ? '重新生成登录码' : '生成登录码');
+    refreshBtn.onclick = startYtmusicDeviceLogin;
+  }
+  updateLoginNodeGraphUi();
+  scheduleLoginWorkflowEdges('ytmusic-ui');
+}
 function updateLoginProviderUi() {
   var meta = platformMeta(loginProvider);
   var isQQ = loginProvider === 'qq';
@@ -919,6 +1229,12 @@ function updateLoginProviderUi() {
   var spotifyWizard = document.getElementById('spotify-setup-wizard');
   var canOpenSpotifyOAuth = !!(window.desktopWindow && typeof window.desktopWindow.openSpotifyMusicLogin === 'function');
   var spotifyBusy = !!(spotifyConfigBusy || spotifyOAuthBusy);
+  var loginDrawerEl = document.getElementById('login-auth-drawer');
+  if (loginDrawerEl) loginDrawerEl.classList.toggle('ytmusic-mode', loginProvider === 'ytmusic');
+  if (loginProvider === 'ytmusic') {
+    renderYtmusicLoginUi(meta);
+    return;
+  }
   if (loginDrawer) loginDrawer.classList.toggle('spotify-mode', isSpotify);
   if (loginModalPanel) loginModalPanel.classList.toggle('spotify-setup-open', isSpotify);
   if (spotifyWizard) spotifyWizard.setAttribute('aria-hidden', isSpotify ? 'false' : 'true');
@@ -1043,6 +1359,14 @@ function updateLoginProviderUi() {
     refreshBtn.textContent = isQishui ? (qishuiOAuthBusy ? '生成中…' : '刷新二维码') : (isQQ ? (qqWebLoginBusy ? '等待扫码…' : (qqNeedsAuthRefresh ? '重新授权' : (qqNeedsMembershipSync ? '同步会员' : (qqLoginStatus.loggedIn ? '刷新状态' : '扫码登录')))) : (isKugou ? (kugouWebLoginBusy ? '等待登录…' : '登录') : (canOpenNeteaseWeb ? (neteaseWebLoginBusy ? '等待扫码…' : '网页登录') : '刷新二维码')));
     refreshBtn.onclick = isQishui ? openQishuiWebLogin : (isQQ ? (qqNeedsAuthRefresh ? openQQWebLogin : (qqLoginStatus.loggedIn ? refreshQr : openQQWebLogin)) : (isKugou ? openKugouWebLogin : (canOpenNeteaseWeb ? openNeteaseWebLogin : refreshQr)));
   }
+  // Restore the shared drawer elements after a YouTube Music visit, otherwise
+  // YT-specific click handlers would leak into other providers.
+  if (qqCard) qqCard.onclick = openProviderWebLogin;
+  if (qqCookieToggle) qqCookieToggle.onclick = toggleQQCookiePanel;
+  if (qqCookieSaveBtn) {
+    qqCookieSaveBtn.disabled = false;
+    qqCookieSaveBtn.onclick = function () { submitQQCookieLogin(); };
+  }
   updateLoginNodeGraphUi();
 }
 async function refreshQr() {
@@ -1050,6 +1374,10 @@ async function refreshQr() {
   updateLoginProviderUi();
   var refreshProvider = loginProvider;
   var refreshSeq = ++loginRefreshRequestSeq;
+  if (loginProvider === 'ytmusic') {
+    await startYtmusicDeviceLogin();
+    return;
+  }
   if (loginProvider === 'spotify') {
     qrKey = null;
     var spotifyStatus = document.getElementById('qr-status');
@@ -1177,6 +1505,7 @@ function stopQrPoll() {
   }
   qishuiQrPollGeneration += 1;
   qishuiQrPollBusy = false;
+  stopYtmusicDevicePoll();
 }
 function scheduleQishuiQrPoll(generation, delay) {
   if (generation !== qishuiQrPollGeneration || loginProvider !== 'qishui' || !qrKey) return;
@@ -1265,6 +1594,7 @@ function openProviderWebLogin() {
   if (loginProvider === 'qq') return openQQWebLogin();
   if (loginProvider === 'kugou') return openKugouWebLogin();
   if (loginProvider === 'qishui') return openQishuiWebLogin();
+  if (loginProvider === 'ytmusic') return startYtmusicDeviceLogin();
   if (loginProvider === 'spotify') return openSpotifyWebLogin();
   return openNeteaseWebLogin();
 }
