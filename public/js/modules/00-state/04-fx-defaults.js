@@ -28,7 +28,7 @@ var fxDefaults = {
   lyricHighlightColor: '#fff0b8',
   lyricGlowLinked: true,
   lyricGlowColor: '#9db8cf',
-  lyricDisplayMode: 'cinema',
+  lyricDisplayMode: 'single',
   lyricTranslationMode: 'multi',
   lyricMotionStyle: 'float',
   lyricCustomLineCount: 10,

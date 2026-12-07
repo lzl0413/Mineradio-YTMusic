@@ -108,6 +108,8 @@
     'js/modules/10-shell/04-desktop-overlay-fullscreen.js',
     'js/modules/10-shell/05-startup-bindings.js',
     'js/modules/11-main-loop.js',
+    'js/modules/12-stage-radio/00-stage-radio.js',
+    'js/modules/12-stage-radio/01-ui-autohide.js',
   ];
 
   function readModule(path) {

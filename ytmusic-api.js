@@ -8,7 +8,8 @@
 //      yt-dlp / youtubei.js use). No password ever touches Mineradio.
 //    * Optional manual browser-cookie import (SAPISID / __Secure-3PSID).
 //  Data: YouTube Music Innertube (WEB_REMIX) via youtubei.js.
-//  Stream: adaptive audio formats; the IOS client is asked first because
+//  Stream: adaptive audio formats; the VISIONOS client is asked first (its URLs are
+//    not cut after ~50 s), then IOS, because
 //          it still hands out direct (non-SABR) URLs, then WEB as fallback.
 //  The resolved googlevideo URL is played through Mineradio's existing
 //  /api/audio proxy so the visualizer/beat analyser keep working.
@@ -1195,15 +1196,53 @@ async function probeAudioUrl(url) {
       ? Buffer.from(await response.arrayBuffer())
       : Buffer.alloc(0);
     const magic = audioMagic(buffer);
-    return {
-      ok: (status === 200 || status === 206) && !!magic && !/text\/html|application\/json/.test(contentType),
+    const headOk = (status === 200 || status === 206) && !!magic && !/text\/html|application\/json/.test(contentType);
+    const result = {
+      ok: headOk,
       status: status,
       contentType: contentType,
       bytes: buffer.length,
       magic: magic,
     };
+    if (headOk) {
+      // Streams fetched without a PO token are often cut after ~50 seconds:
+      // the head answers 206 but later ranges get 403. Check near the end too.
+      const total = Number((String(response.headers.get('content-range') || '').split('/')[1]) || 0);
+      if (total > 1024 * 1024) {
+        const tailStatus = await probeAudioRangeStatus(url, total - 65536, total - 1);
+        result.tailStatus = tailStatus;
+        if (tailStatus !== 206 && tailStatus !== 200) {
+          result.ok = false;
+          result.reason = 'truncated';
+        }
+      }
+    }
+    return result;
   } catch (err) {
     return { ok: false, status: 0, reason: err && err.name === 'AbortError' ? 'timeout' : 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function probeAudioRangeStatus(url, start, end) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'user-agent': YT_UA,
+        referer: YT_ORIGIN + '/',
+        origin: YT_ORIGIN,
+        range: 'bytes=' + start + '-' + end,
+      },
+      signal: controller.signal,
+      redirect: 'follow',
+    });
+    try { await response.arrayBuffer(); } catch (_) {}
+    return Number(response.status) || 0;
+  } catch (_) {
+    return 0;
   } finally {
     clearTimeout(timer);
   }
@@ -1282,7 +1321,10 @@ async function resolveStreamUrl(videoId, quality) {
   }
 
   const client = await getAnonClient();
+  // VISIONOS stream URLs currently play to the end without a PO token;
+  // IOS / ANDROID_VR URLs are cut after ~50 seconds (bounded ranges get 403).
   const attempts = [
+    { label: 'visionos', options: { client: 'VISIONOS' } },
     { label: 'ios', options: { client: 'IOS' } },
     { label: 'web', options: undefined },
     { label: 'android', options: { client: 'ANDROID' } },
