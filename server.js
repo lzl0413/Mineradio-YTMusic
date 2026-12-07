@@ -5972,7 +5972,8 @@ const server = http.createServer(async (req, res) => {
   if (pn === '/api/ytmusic/home') {
     try {
       const limit = Math.max(4, Math.min(30, parseInt(url.searchParams.get('limit') || '18', 10) || 18));
-      sendJSON(res, await handleYtmusicHomeFeed(limit));
+      const force = /^(1|true)$/i.test(url.searchParams.get('refresh') || '');
+      sendJSON(res, await handleYtmusicHomeFeed(limit, force));
     } catch (err) {
       console.error('[YtmusicHome]', err);
       sendJSON(res, { provider: 'ytmusic', songs: [], total: 0, error: err.message, message: err.message }, 500);

@@ -748,7 +748,7 @@ async function loadHomeYtmusicLiveSongs(force) {
   if (typeof ytmusicLoginStatus === 'undefined' || !ytmusicLoginStatus || !ytmusicLoginStatus.loggedIn) return;
   homeYtmusicLiveLoading = true;
   try {
-    var data = await apiJson('/api/ytmusic/home?limit=12&t=' + Date.now(), { timeoutMs: 15000 });
+    var data = await apiJson('/api/ytmusic/home?limit=12&t=' + Date.now() + (force ? '&refresh=1' : ''), { timeoutMs: 15000 });
     var songs = data && Array.isArray(data.songs) ? data.songs : [];
     if (songs.length) {
       homeYtmusicLiveSongs = songs.map(cloneSong);
@@ -1152,7 +1152,8 @@ async function loadHomePlatformFeedRecommendations(source, force) {
   renderHomePlatformRecommendations();
   try {
     var separator = config.endpoint.indexOf('?') >= 0 ? '&' : '?';
-    var data = await apiJson(config.endpoint + separator + 't=' + Date.now(), { timeoutMs: 14000 });
+    var feedUrl = config.endpoint + separator + 't=' + Date.now() + (force ? '&refresh=1' : '');
+    var data = await apiJson(feedUrl, { timeoutMs: 14000 });
     var rawSongs = data && (data.songs || data.tracks || data.items || data.recommendations);
     feedState.songs = (Array.isArray(rawSongs) ? rawSongs : []).map(cloneSong);
     feedState.error = data && data.error ? String(data.error) : '';

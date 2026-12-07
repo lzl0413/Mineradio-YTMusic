@@ -966,11 +966,13 @@ function collectHomeFeedSongs(feed, limit) {
   return { songs, sectionCount: sections.length };
 }
 
-async function handleYtmusicHomeFeed(limit) {
+async function handleYtmusicHomeFeed(limit, force) {
   const lim = Math.max(4, Math.min(30, Math.floor(Number(limit) || 12)));
   const cacheKey = 'home|' + lim;
-  const cached = getCache(runtime.homeCache, cacheKey);
-  if (cached) return Object.assign({}, cached, { cached: true });
+  if (!force) {
+    const cached = getCache(runtime.homeCache, cacheKey);
+    if (cached) return Object.assign({}, cached, { cached: true });
+  }
   const client = await getReadClient(false);
   let feedData;
   try {
