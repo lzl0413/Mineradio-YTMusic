@@ -20,8 +20,11 @@
 
 var STAGE_RADIO_CFG = {
   titleCard: true,    // 切歌时显示片名字幕卡
-  titleShow: 10000,   // 字幕卡显示多久（毫秒）
+  titleStay: 5000,    // 字幕卡完全出场后再停留多久（毫秒），之后渐隐
   titleHold: 1800,    // 字幕卡出现后多久放出新歌词（毫秒）
+  xfade: 3000,        // 切歌时封面过渡多久（毫秒）：先变模糊 → 换颜色 → 再变清楚
+  xfadeSettle: 750,  // 切歌后至少等多久才开始过渡（毫秒）：躲开载新歌那一阵忙，过渡不卡
+  bgXfade: 6000,      // 切歌时背景过渡多久（毫秒），和 CSS 里 --sr-bg-xfade 一致
   bgSize: 64,         // 背景取色画布大小，越小越省
   bgBlur: 9,          // 背景画布上的模糊（像素，作用在 64×64 小图上，很省）
   idleHide: 2500,     // 鼠标不动多久后隐藏光标和关闭按钮（毫秒）
@@ -30,12 +33,14 @@ var STAGE_RADIO_CFG = {
   beat: true,         // 鼓点 / 低音效果总开关：false = 全部关掉，也不再分析声音
   kickHz: 150,        // 只看多低的声音（Hz）：150 = 底鼓 + 贝斯；抓到贝斯太多可以试 100
   kickRatio: 1.5,     // 能量跳到最近平均的几倍才算「咚」：漏掉重鼓就调小（1.35），抓到杂音就调大（1.7）
-  kickFloor: 0.02,    // 太小声的不算（0~1），安静段落防误触
-  minGap: 300,        // 两下「咚」之间至少隔多少毫秒（重鼓不会比这更密）
-  heavyRatio: 0.6,    // 只要重鼓：这一下要有最近几下重鼓力度的几成才算（越大越只抓最重的）
-  ripple: 0.75,       // 鼓点氛围光亮度：0 = 关，1 更明显
-  rippleMin: 0.75,    // 多重的「咚」才亮氛围光（0~1）：越大越少
-  rippleGap: 1200,    // 两次氛围光最短间隔（毫秒）
+  kickFloor: 0.25,    // 低音整体太小声的不算（0~1）：前奏、安静段落里的小声响不会出水波纹
+  kickPeakFloor: 0.06, // 这一下低音的「冲击」至少要多大才算
+  minGap: 220,        // 两下「咚」之间至少隔多少毫秒
+  boomRatio: 0.6,     // 这一下的低音音量要有这首歌最近最响低音的几成
+  heavyHalfLife: 8000, // 「最近最重的鼓」记多久（毫秒，半衰期）：越长，越只抓整首歌里最重的那几下
+  heavyRatio: 0.75,   // 只要重鼓：这一下要有最近几下重鼓力度的几成才算（越大越只抓最重的）
+  ripple: 0.6,        // 鼓点背景发光亮度：0 = 关，1 更明显
+  hitPeak: 80,        // 一下重鼓后多少毫秒到最亮 / 跳最高：背景发光、镜头、歌词（或音符）都在这一刻，和水波纹同步
   camera: 1,          // 重鼓时镜头推近幅度：0 = 关，1.5 更明显（省电模式自动关）
   lyricBeat: true,    // 鼓点时当前那句歌词轻轻跳一下：false = 关
   bloom: true,        // 鼓点氛围光：false = 关
@@ -59,6 +64,7 @@ var STAGE_RADIO_EFFECTS = [
       var pulse = root.querySelector('.sr-bg-pulse');
       this.bloom = stageRadioEl('div', 'sr-bloom', pulse || root);
       this.camEl = root.querySelector('.sr-stage');
+      this.light = root.querySelector('.sr-bg-light');
     },
     onSong: function () {
       this.prevLow = null;
@@ -71,6 +77,7 @@ var STAGE_RADIO_EFFECTS = [
       this.lastRipple = 0;
       this.lastWave = 0;
       this.heavyEnv = 0;
+      this.boomEnv = 0;
       this.lastEnvT = 0;
     },
     // 把一段频率的每一格换成真实振幅（频谱字节是分贝刻度，先换回线性），存进 out
@@ -144,7 +151,7 @@ var STAGE_RADIO_EFFECTS = [
       if (lowHist.length < 20) { this.lastFlux = lf; return; }
 
       var sens = Math.max(0.2, Math.min(1, 2.1 - cfg.kickRatio));   // 控制台「鼓点灵敏度」0.2~1
-      var c = 3.6 - 2.0 * sens;                                      // 越灵敏，门槛越低（整体比以前严，只要重鼓）
+      var c = 4.2 - 2.0 * sens;                                      // 越灵敏，门槛越低（整体很严，只要特别重的鼓）
       var thr = ls.mean + c * ls.sd + 0.0015;
       var prev = this.lastFlux || 0;
       var rising = lf > prev;
@@ -153,34 +160,46 @@ var STAGE_RADIO_EFFECTS = [
       this.lastFlux = lf;
       this.lastFluxRising = rising;
       var now = performance.now();
-      if (!peak || peakVal < thr || e < cfg.kickFloor || now - (this.lastKick || 0) < cfg.minGap) return;
+      if (!peak || peakVal < thr || peakVal < cfg.kickPeakFloor || e < cfg.kickFloor || now - (this.lastKick || 0) < cfg.minGap) return;
       var lowZ = (peakVal - ls.mean) / Math.max(1e-4, ls.sd);
       var midZ = (Math.max(prevMf, mf) - ms.mean) / Math.max(1e-4, ms.sd);
-      if (midZ > lowZ && midZ > 2.2) return;   // 中高频比低音还突出：是军鼓 / 拍手 / 人声，不是重鼓
+      // 中高频明显比低音更突出：是军鼓 / 拍手 / 人声，不是低沉的「咚」。
+      // （副歌爆发那种全频段一起来的超重一下，低音也很突出，不会被挡掉）
+      if (midZ > lowZ + 1.5) return;
+      // 只要「咚」一声的重低音（RnB 的 808、大鼓）：这一下低音的音量要接近这首歌最近最响的低音
+      var boom = this.boomEnv || 0;
+      boom = boom * Math.pow(0.5, (now - (this.lastBoomT || now)) / 6000);
+      this.lastBoomT = now;
+      this.boomEnv = Math.max(boom, e);
+      if (e < boom * cfg.boomRatio) return;
       // 只要重鼓：记住最近几下重鼓有多重（慢慢回落），比它轻很多的低音就不算
       var env = this.heavyEnv || 0;
-      env = Math.max(env * Math.pow(0.5, (now - (this.lastEnvT || now)) / 4000), 0);
+      env = Math.max(env * Math.pow(0.5, (now - (this.lastEnvT || now)) / cfg.heavyHalfLife), 0);
       this.lastEnvT = now;
       if (peakVal < env * cfg.heavyRatio) { this.heavyEnv = env; return; }
       this.heavyEnv = Math.max(env, peakVal);
       this.lastKick = now;
       var k = Math.max(0, Math.min(1, (lowZ - c) / 4 + 0.45));
-      // 一下重鼓 = 一圈水波纹 + 歌词震一下（同一时刻，一一对应）
-      this.onKick(k, root, now);
+      // 一下重鼓 = 一圈水波纹 + 背景亮一下 + 歌词跳一下（同一帧开始，一一对应）
       if (cfg.wave) stageRadioSpawnWave(root, k);
+      this.onKick(k, root, now);
     },
     onKick: function (k, root, now) {
       var cfg = STAGE_RADIO_CFG;
       var lite = root.classList.contains('sr-lite');
-      // 氛围光：只给比较重的「咚」，而且不要太密
-      if (cfg.bloom && cfg.ripple > 0 && k >= cfg.rippleMin && now - (this.lastRipple || 0) >= cfg.rippleGap && this.bloom) {
-        this.lastRipple = now;
-        this.bloom.animate([{ opacity: cfg.ripple * k }, { opacity: 0 }], { duration: 1100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      // 背景发光：每一下重鼓都亮，和水波纹、歌词跳动同一刻到最亮（约 0.08 秒），再慢慢暗回去
+      var HIT = STAGE_RADIO_CFG.hitPeak;
+      if (cfg.bloom && cfg.ripple > 0) {
+        var glow = cfg.ripple * (0.55 + 0.45 * k);
+        var glowKeys = [{ opacity: 0 }, { opacity: glow, offset: HIT / 1100 }, { opacity: 0 }];
+        var glowOpt = { duration: 1100, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+        if (this.bloom) this.bloom.animate(glowKeys, glowOpt);
+        if (this.light) this.light.animate(glowKeys, glowOpt);
       }
       // 镜头推近：整块舞台（封面 + 歌词）轻轻往前一下再回去
       if (cfg.camera > 0 && !lite && this.camEl) {
         var z = 1 + 0.012 * cfg.camera * k;
-        this.camEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + z.toFixed(4) + ')', offset: 0.18 }, { transform: 'scale(1)' }],
+        this.camEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + z.toFixed(4) + ')', offset: HIT / 520 }, { transform: 'scale(1)' }],
           { duration: 520, easing: 'ease-out' });
       }
       // 当前歌词跳一下
@@ -188,7 +207,7 @@ var STAGE_RADIO_EFFECTS = [
         var line = root.querySelector('.sr-line[data-sr="cur"]');
         if (line) {
           var up = (0.02 + 0.03 * k) * cfg.strength;
-          line.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-0.04em) scale(' + (1 + up).toFixed(3) + ')', offset: 0.2 }, { transform: 'translateY(0) scale(1)' }],
+          line.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-0.04em) scale(' + (1 + up).toFixed(3) + ')', offset: HIT / 380 }, { transform: 'translateY(0) scale(1)' }],
             { duration: 380, easing: 'ease-out' });
         }
       }
@@ -469,8 +488,9 @@ function stageRadioCoverUrl(song) {
 }
 
 // ---------- 背景：封面缩成 64×64 并模糊，再放大铺满全屏 ----------
-function stageRadioPaintBackground(url) {
-  if (!url || url === stageRadio.coverUrl) return;
+function stageRadioPaintBackground(url, ready) {
+  ready = ready || function (commit) { commit(); };
+  if (!url || url === stageRadio.coverUrl) { ready(null); return; }
   stageRadio.coverUrl = url;
   var img = new Image();
   img.decoding = 'async';
@@ -478,7 +498,8 @@ function stageRadioPaintBackground(url) {
   img.crossOrigin = 'anonymous';
   img.onerror = function () {
     // 有的封面不让读颜色：不带 crossOrigin 再载一次，只是不取主色
-    if (!img.crossOrigin || stageRadio.coverUrl !== url) return;
+    if (stageRadio.coverUrl !== url) return;
+    if (!img.crossOrigin) { ready(null); return; }
     img.onerror = null;
     img.removeAttribute('crossorigin');
     img.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'sr=1';
@@ -496,15 +517,19 @@ function stageRadioPaintBackground(url) {
     ctx.filter = 'blur(3px) saturate(1.8) brightness(0.5)';
     ctx.drawImage(img, -pad, -pad, size + pad * 2, size + pad * 2);
     ctx.filter = 'none';
-    stageRadioPickAccent(ctx, size);
-    // 新的一层盖在旧的上面慢慢浮现，不会透出黑底
+    try { stageRadioPickAccent(ctx, size); } catch (e) { /* 读不到颜色就保留原来的主色 */ }
+    // 新的一层先透明地放到最上面，等封面也准备好了再一起浮现
+    next.classList.remove('sr-on');
     next.parentNode.appendChild(next);
-    next.classList.add('sr-on');
     stageRadio.bgOn = next;
     stageRadio.bgOff = prev;
-    setTimeout(function () {
-      if (stageRadio.bgOff === prev) prev.classList.remove('sr-on');
-    }, 5000);
+    ready(function () {
+      void next.offsetWidth;            // 先让浏览器记住「透明」，渐变才会真的播出来
+      next.classList.add('sr-on');
+      setTimeout(function () {
+        if (stageRadio.bgOff === prev) prev.classList.remove('sr-on');
+      }, STAGE_RADIO_CFG.bgXfade + 150);
+    });
   };
   img.src = url;
 }
@@ -537,7 +562,8 @@ function stageRadioPickAccent(ctx, size) {
 
 // ---------- 歌词 ----------
 // 作词 / 作曲 / 编曲 / 出品 / Produced by … 这类制作名单不是歌词，Stage Radio 里不显示
-var STAGE_RADIO_CREDIT_LINE = /^\s*[(\[（【]?\s*(原\s*唱(者)?|演\s*唱(者)?|翻\s*唱|翻\s*自|主\s*唱|歌\s*手|伴\s*奏|original(ly)?(\s*(by|artist|singer))?|cover(ed)?\s*by|作\s*词|作\s*曲|填\s*词|词|曲|编\s*曲|原\s*曲|改\s*编|编\s*配|采\s*样|制\s*作(人)?|监\s*制|出\s*品(人|方)?|发\s*行(方)?|出\s*版|版\s*权|企\s*划|统\s*筹|策\s*划|混\s*音|母\s*带|缩\s*混|录\s*音(师|室)?|和\s*声(编写|编排)?|和\s*音|配\s*唱|人\s*声|吉\s*他|贝\s*斯|鼓|键\s*盘|钢\s*琴|弦\s*乐|乐\s*队|演\s*奏|音\s*乐\s*总\s*监|艺\s*人\s*统\s*筹|封\s*面|设\s*计|视\s*觉|海\s*报|摄\s*影|特\s*别\s*鸣\s*谢|鸣\s*谢|op|sp|isrc|lyrics?(\s*by)?|lyricist|written(\s*by)?|writers?|music(\s*by)?|composed(\s*by)?|composers?|produced(\s*by)?|producers?|executive\s*producers?|arrange[dr]?(\s*by)?|arrangement|mix(ed|ing)?(\s*by)?|mix\s*engineer|master(ed|ing)?(\s*by)?|recorded(\s*by)?|recording(\s*engineer)?|engineer(ed)?(\s*by)?|vocals?(\s*(by|producer|arrangement))?|backing\s*vocals?|guitars?|bass|drums?|keyboards?|piano|strings|programming|publisher|published(\s*by)?|label|presented(\s*by)?|artwork|cover\s*design)\s*[)\]）】]?\s*[:：]/i;
+var STAGE_RADIO_CREDIT_LINE = /^\s*[(\[（【]?\s*(原\s*唱(者)?|演\s*唱(者)?|翻\s*唱|翻\s*自|主\s*唱|歌\s*手|伴\s*奏|original(ly)?(\s*(by|artist|singer))?|cover(ed)?\s*by|作\s*词|作\s*曲|填\s*词|词|曲|编\s*曲|原\s*曲|改\s*编|编\s*配|采\s*样|制\s*作(人)?|监\s*制|出\s*品(人|方)?|发\s*行(方)?|出\s*版|版\s*权|企\s*划|统\s*筹|策\s*划|混\s*音|母\s*带|缩\s*混|录\s*音(师|室)?|和\s*声(编写|编排)?|和\s*音|配\s*唱|人\s*声|吉\s*他|贝\s*斯|鼓|键\s*盘|钢\s*琴|弦\s*乐|乐\s*队|演\s*奏|音\s*乐\s*总\s*监|艺\s*人\s*统\s*筹|封\s*面|设\s*计|视\s*觉|海\s*报|摄\s*影|特\s*别\s*鸣\s*谢|鸣\s*谢|op|sp|isrc|lyrics?(\s*by)?|lyricist|written(\s*by)?|writers?|music(\s*by)?|composed(\s*by)?|composers?|produced(\s*by)?|producers?|executive\s*producers?|arrange[dr]?(\s*by)?|arrangement|mix(ed|ing)?(\s*by)?|mix\s*engineer|master(ed|ing)?(\s*by)?|recorded(\s*by)?|recording(\s*engineer)?|engineer(ed)?(\s*by)?|vocals?(\s*(by|producer|arrangement))?|backing\s*vocals?|guitars?|bass|drums?|keyboards?|piano|strings|programming|publisher|published(\s*by)?|label|presented(\s*by)?|artwork|cover\s*design)[^:：\n]{0,14}[:：]/i;
+// 身份后面还可以带几个字再接冒号，比如「混音师：」「和声编写/配唱制作人：」「Mix Engineer：」
 function stageRadioIsCreditLine(text) {
   return STAGE_RADIO_CREDIT_LINE.test(String(text || ''));
 }
@@ -669,14 +695,19 @@ function stageRadioLineTimed(line, next) {
 // 不超过到下一句的时间；这样长间奏前的句子不会扫得特别慢
 function stageRadioLineSweep(line, next, t) {
   var start = Number(line.t);
-  var gap = next ? Number(next.t) - start : Math.max(2, Number(line.duration) || 4.8);
+  var span = stageRadioLineSpan(line, next);
+  var x = Math.max(0, Math.min(1, (t + 0.02 - start) / span));
+  return 1 - Math.pow(1 - x, 1.3);   // 稍微先快后慢，比较像真的在唱
+}
+// 这句大概要唱多久（秒）
+function stageRadioLineSpan(line, next) {
+  var start = Number(line.t);
+  var gap =next ? Number(next.t) - start : Math.max(2, Number(line.duration) || 4.8);
   var text = String(line.text || '');
   var cjk = (text.match(/[⺀-鿿豈-﫿가-힯぀-ヿ]/g) || []).length;
   var words = (text.replace(/[⺀-鿿豈-﫿가-힯぀-ヿ]/g, ' ').match(/[A-Za-z0-9À-ɏ']+/g) || []).length;
   var est = 0.4 + cjk * 0.3 + words * 0.38;
-  var span = Math.max(0.6, Math.min(gap * 0.95, est * 1.15));
-  var x = Math.max(0, Math.min(1, (t + 0.02 - start) / span));
-  return 1 - Math.pow(1 - x, 1.3);   // 稍微先快后慢，比较像真的在唱
+  return Math.max(0.6, Math.min(gap * 0.95, est * 1.15));
 }
 
 function stageRadioUpdateKaraoke(t) {
@@ -735,26 +766,62 @@ function stageRadioUpdateLyrics(t) {
 // 封面：先用一张普通图片把封面载好，载好了再贴到封面框上。
 // 直接贴网址时，偶尔会和背景取色那次读取撞在一起而失败，封面就变成空白框。
 // 失败了就隔一会儿重试，再不行就退回原始（小尺寸）封面。
-function stageRadioSetArt(url, fallback) {
+function stageRadioSetArt(url, fallback, ready) {
+  ready = ready || function (commit) { commit(); };
   var art = stageRadio.art;
-  if (!art) return;
+  if (!art) { ready(null); return; }
   var token = (stageRadio.artToken || 0) + 1;
   stageRadio.artToken = token;
-  if (!url) { while (art.firstChild) art.removeChild(art.firstChild); return; }
+  if (!url) { while (art.firstChild) art.removeChild(art.firstChild); ready(null); return; }
   var tries = [url, url, fallback].filter(Boolean);
   var i = 0;
   function attempt() {
-    if (stageRadio.artToken !== token || i >= tries.length) return;
+    if (stageRadio.artToken !== token) return;
+    if (i >= tries.length) { ready(null); return; }
     var src = tries[i];
     var img = new Image();
     img.referrerPolicy = 'no-referrer';
     img.onload = function () {
       if (stageRadio.artToken !== token) return;
       // 直接把载好的这张图放进封面框（不用 CSS 背景图，避免和背景取色那次读取互相干扰）
+      // 切歌（共 3 秒，和背景同时开始），三步互相重叠、一步接着一步，中间不会停顿：
+      //   1. 旧封面慢慢变模糊，糊到像背景那样（0 ~ 50%）
+      //   2. 还在继续糊的时候，颜色就开始慢慢变成新封面（30% ~ 75%）
+      //   3. 颜色快换完时，新封面开始慢慢变清楚（55% ~ 100%）
+      // 每一步都用柔和的正弦曲线（开头和结尾都很慢），不放大，封面大小全程不变
       img.className = 'sr-art-img';
       img.alt = '';
-      while (art.firstChild) art.removeChild(art.firstChild);
-      art.appendChild(img);
+      // 先在后台把图片解码好，动画开始时就不会卡一下
+      var decoded = img.decode ? img.decode().catch(function () {}) : Promise.resolve();
+      decoded.then(function () { if (stageRadio.artToken === token) ready(commitArt); });
+      function commitArt() {
+        if (stageRadio.artToken !== token) return;
+        var olds = Array.prototype.slice.call(art.children);
+        var D = STAGE_RADIO_CFG.xfade;
+        var B = 'blur(40px)';
+        var ease = 'cubic-bezier(0.37, 0, 0.63, 1)';
+        function step(el, keys, from, to) {
+          return el.animate(keys, { delay: D * from, duration: D * (to - from), easing: ease, fill: 'both' });
+        }
+        art.appendChild(img);
+        if (!olds.length) {
+          // 第一次打开：没有旧封面，直接从模糊慢慢浮现、变清楚
+          step(img, [{ opacity: 0 }, { opacity: 1 }], 0, 0.45);
+          step(img, [{ filter: B }, { filter: 'blur(0px)' }], 0.25, 0.9);
+          return;
+        }
+        olds.forEach(function (o) {
+          // 连续切歌时，从它现在的样子接着变，不会跳回清楚
+          o.getAnimations().forEach(function (a) { try { a.commitStyles(); } catch (_) {} a.cancel(); });
+          step(o, [{ filter: B }], 0, 0.5);
+          step(o, [{ opacity: 0 }], 0.3, 0.75);
+        });
+        step(img, [{ opacity: 0 }, { opacity: 1 }], 0.3, 0.75);
+        step(img, [{ filter: B }, { filter: 'blur(0px)' }], 0.55, 1);
+        setTimeout(function () {
+          olds.forEach(function (o) { if (o.parentNode === art) art.removeChild(o); });
+        }, STAGE_RADIO_CFG.xfade + 150);
+      }
     };
     img.onerror = function () { i++; setTimeout(attempt, 600); };
     img.src = src;
@@ -786,10 +853,31 @@ function stageRadioOnSong(song) {
   var root = stageRadio.root;
   stageRadio.songKey = stageRadioSongKey(song);
   var url = stageRadioCoverUrl(song);
-  stageRadioSetArt(url, song && song.cover);
+  // 封面和背景各自先载好，两个都准备好了才在同一帧一起开始渐变（最多等 2.5 秒）
+  var xToken = (stageRadio.xfadeToken || 0) + 1;
+  stageRadio.xfadeToken = xToken;
+  var waiting = 2, commits = [], fired = false, started = false;
+  // 切歌后头 0.7 秒左右播放器在忙着载新歌（画面容易卡），过渡等这一阵忙完再开始，全程才顺
+  var switchAt = performance.now();
+  function fire() {
+    if (fired) return;
+    fired = true;
+    var wait = Math.max(0, STAGE_RADIO_CFG.xfadeSettle - (performance.now() - switchAt));
+    setTimeout(function () {
+      requestAnimationFrame(function () { started = true; commits.forEach(function (fn) { fn(); }); commits = []; });
+    }, wait);
+  }
+  function ready(commit) {
+    if (stageRadio.xfadeToken !== xToken) return;
+    if (fired) { if (commit) { if (started) requestAnimationFrame(commit); else commits.push(commit); } return; }   // 太晚到的那个：还没开始就一起开始，已经开始了就直接开始
+    if (commit) commits.push(commit);
+    if (--waiting <= 0) fire();
+  }
+  setTimeout(function () { if (stageRadio.xfadeToken === xToken) fire(); }, 2500);
+  stageRadioSetArt(url, song && song.cover, ready);
   // 自定义封面就用它本身；平台封面则换成小尺寸的网址
   var bgUrl = (song && song.cover && typeof coverUrlWithSize === 'function' && url === coverUrlWithSize(song.cover, 1200)) ? coverUrlWithSize(song.cover, 300) : url;
-  stageRadioPaintBackground(bgUrl && bgUrl !== url ? bgUrl : url);
+  stageRadioPaintBackground(bgUrl && bgUrl !== url ? bgUrl : url, ready);
   stageRadioSetTitleName(song ? (song.name || song.title || '') : '');
   stageRadio.titleArtist.textContent = song ? (song.artist || '') : '';
 
@@ -801,7 +889,10 @@ function stageRadioOnSong(song) {
     root.classList.remove('sr-titlecard');
     void root.offsetWidth;
     root.classList.add('sr-titlecard');
-    stageRadio.titleTimer = setTimeout(function () { root.classList.remove('sr-titlecard'); }, STAGE_RADIO_CFG.titleShow);
+    // 字幕卡完全出场（歌名、细线、歌手名都到位）之后再停留 5 秒，然后渐隐
+    var chars = (song.name || song.title || '').length;
+    var shownAt = (0.7 + Math.min(chars, 40) * 0.055 + 1.4) * 1000;
+    stageRadio.titleTimer = setTimeout(function () { root.classList.remove('sr-titlecard'); }, shownAt + STAGE_RADIO_CFG.titleStay);
   }
   stageRadio.switchTimer = setTimeout(function () {
     stageRadioRenderLines();

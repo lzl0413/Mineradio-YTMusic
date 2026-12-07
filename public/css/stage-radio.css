@@ -17,7 +17,10 @@
   --sr-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sr-cine: cubic-bezier(0.65, 0, 0.35, 1);
 
-  --sr-bg-fade: 4.5s;        /* 切歌时背景颜色过渡多久 */
+  --sr-bg-xfade: 6s;         /* 切歌时背景颜色过渡多久（封面是 3 秒，在 JS 里） */
+  --sr-xfade: 3s;            /* 切歌时封面和背景一起交叉淡入多久（两者完全同步） */
+  --sr-xfade-ease: cubic-bezier(0.37, 0, 0.63, 1);   /* 正弦曲线：开头结尾都很慢，最丝滑 */
+  --sr-bg-fade: var(--sr-xfade);        /* 切歌时背景颜色过渡多久 */
   --sr-particles: 0.7;       /* 背景粒子亮度，0 = 关 */
   --sr-grain: 0.055;         /* 胶片颗粒强度，0 = 关 */
   --sr-vignette: 0.55;       /* 四周暗角强度 */
@@ -116,7 +119,8 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   height: 100%;
   scale: 1.35;
   opacity: 0;
-  transition: opacity var(--sr-bg-fade) var(--sr-cine);
+  /* 背景和封面同时开始，用 6 秒慢慢换成新颜色 */
+  transition: opacity var(--sr-bg-xfade) var(--sr-xfade-ease);
 }
 #stage-radio .sr-bg canvas.sr-on { opacity: 1; }
 /* 鼓点氛围光：预先画好的柔光，「咚」的时候只改透明度（亮一下再慢慢暗回去） */
@@ -132,7 +136,9 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
 #stage-radio .sr-bg-light {
   position: absolute;
   inset: 0;
-  opacity: calc(var(--sr-bass) * var(--sr-bass-glow));
+  opacity: 0;   /* 只在重鼓那一下亮（和水波纹同步），平时不跟着低音一直闪 */
+  pointer-events: none;
+  will-change: opacity;
   background:
     radial-gradient(60% 55% at 62% 50%, rgb(255 255 255 / 0.32), transparent 72%),
     radial-gradient(45% 50% at 28% 55%, rgb(255 255 255 / 0.18), transparent 72%);
@@ -194,6 +200,13 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
 #stage-radio .sr-art-box .sr-art { position: relative; z-index: 1; }
 #stage-radio .sr-art { overflow: hidden; }
 #stage-radio .sr-art-img {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  scale: 1;
+  filter: none;
+  /* 切歌动画在 JS 里（先模糊 → 换颜色 → 再变清楚） */
+  will-change: opacity, filter;   /* 交给显卡画，切歌模糊过渡不卡 */
   display: block;
   width: 100%;
   height: 100%;
@@ -241,7 +254,9 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   opacity: 0;
   filter: blur(var(--sr-lyric-blur));
   transform-origin: left center;
-  scale: 0.94;
+  scale: 0.86;
+  position: relative;
+  z-index: 1;
   transition: opacity 0.25s, filter 0.25s, scale 0.6s var(--sr-ease);  /* 离开的句子很快淡掉，画面上最多 4 句 */
   overflow-wrap: anywhere;
 }
@@ -269,7 +284,7 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
 }
 #stage-radio .sr-line:is([data-sr="n1"], [data-sr="n2"]) {
   opacity: 1;
-  filter: none;
+  filter: blur(0.8px);   /* 还没唱的句子轻微失焦，当前句看起来浮在它们上面 */
   color: rgb(var(--sr-accent-soft) / 0.42);
   transition: opacity 0.9s ease-out, filter 0.9s ease-out, scale 0.6s var(--sr-ease);
 }
@@ -277,7 +292,8 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
 #stage-radio .sr-line[data-sr="cur"] {
   opacity: 1;
   filter: none;
-  scale: 1;
+  scale: 1.15;  /* 当前句放大 */
+  z-index: 3;   /* 当前句在其他句子上面一层 */
   transition: opacity 0.35s, filter 0.35s, scale 0.6s var(--sr-ease);
 }
 /* 对唱：第一个歌手靠左、第二个歌手靠右、合唱居中（找到对唱标记的歌才会这样排） */
@@ -303,6 +319,21 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
 #stage-radio .sr-main {
   --sr-p: 0%;
   position: relative;
+  filter: drop-shadow(0 0 0 transparent);
+  transition: filter 0.6s var(--sr-ease);
+}
+/* 当前句浮起来：投下一层更深、更远的影子，像离开了下面那层歌词 */
+#stage-radio .sr-line[data-sr="cur"] .sr-main {
+  filter: drop-shadow(0 14px 26px rgb(0 0 0 / 0.45)) drop-shadow(0 3px 6px rgb(0 0 0 / 0.28));
+  transform-origin: left 70%;
+  animation: sr-cur-pop 0.8s var(--sr-ease) both;
+}
+#stage-radio.sr-duet .sr-line[data-singer="b"][data-sr="cur"] .sr-main { transform-origin: right 70%; }
+#stage-radio.sr-duet .sr-line[data-singer="both"][data-sr="cur"] .sr-main { transform-origin: center 70%; }
+/* 轮到这一句：从后面往前翻起来、浮到最前面（3D） */
+@keyframes sr-cur-pop {
+  from { transform: perspective(700px) translateZ(-90px) rotateX(38deg); }
+  to   { transform: perspective(700px) translateZ(0) rotateX(0deg); }
 }
 #stage-radio .sr-glow {
   position: absolute;
@@ -352,7 +383,7 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
 }
 
 /* 切歌：旧歌词和封面渐隐，片名卡出现后再放出新歌词 */
-#stage-radio.sr-switching .sr-art { opacity: 0.25; scale: 0.97; }
+/* 切歌时封面不再先变暗：由新旧封面直接交叉淡入，和背景同步 */
 
 /* ================= 6. 电影层：颗粒 + 片名字幕卡 ================= */
 #stage-radio .sr-fx {
@@ -414,7 +445,7 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   opacity: 0;
   filter: blur(10px);
   translate: 0 -0.6em;
-  transition: opacity 1.2s ease-in, filter 1.2s ease-in, translate 1.4s var(--sr-cine);
+  transition: opacity 2s ease-in-out, filter 2s ease-in-out, translate 2.2s var(--sr-cine);
 }
 #stage-radio.sr-titlecard .sr-title {
   opacity: 1;
@@ -423,7 +454,7 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   transition: none;
 }
 #stage-radio .sr-title-word { display: inline-block; white-space: nowrap; }
-#stage-radio .sr-title-ch { display: inline-block; }
+#stage-radio .sr-title-ch { display: inline-block; will-change: transform, opacity, filter; }   /* 交给显卡画，出场动画不卡 */
 #stage-radio .sr-title-name { position: relative; }
 
 #stage-radio.sr-titlecard .sr-title-kicker {
@@ -567,3 +598,4 @@ body.sr-open.empty-home-active #search-area {
 body.sr-open .modal-mask {
   z-index: 2000 !important
 }
+
