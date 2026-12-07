@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.1.1
+
+- 合并 Stage Radio polish：更顺滑的切歌过渡、更重的 kick 检测与视觉响应。
+- 保留 2.2.1 的 YouTube Music、Premium、歌词与音质功能。
+
 ## v2.2.1
 
 - 新增 YouTube Music 接入：Google 设备码登录、系统浏览器 Cookie 登录。
