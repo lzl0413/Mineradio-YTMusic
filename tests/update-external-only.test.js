@@ -38,7 +38,7 @@ test('release update metadata accepts only a bounded HTTPS external page', () =>
   assert.match(serverText, /\n\s+downloadPageUrl,/);
   assert.match(serverText, /\n\s+downloadPages,/);
   assert.match(serverText, /patchAvailable:\s*false/);
-  assert.match(htmlText, /id="update-modal-version"[^>]*>v2\.2\.0</);
+  assert.match(htmlText, /id="update-modal-version"[^>]*>v2\.2\.0\.1 Beta</);
   assert.match(htmlText, /id="update-download-sources"/);
 });
 

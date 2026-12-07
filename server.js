@@ -1,4 +1,4 @@
-// ====================================================================
+﻿// ====================================================================
 //  粒子音乐可视化播放器 — Server v2
 //  - 网易云搜索 / 歌曲URL / 封面/音频代理
 //  - 扫码登录 (login_qr_*) + cookie 持久化 (./.cookie)
@@ -157,6 +157,9 @@ const LISTEN_SYNC_JOURNAL_FILE = process.env.MINERADIO_LISTEN_SYNC_FILE || path.
 const LISTEN_SYNC_JOURNAL_LIMIT = 600;
 const APP_PACKAGE = readPackageInfo();
 const APP_VERSION = process.env.MINERADIO_VERSION || APP_PACKAGE.version || '2.2.0';
+const APP_DISPLAY_VERSION = process.env.MINERADIO_DISPLAY_VERSION
+  || (APP_PACKAGE.mineradio && APP_PACKAGE.mineradio.displayVersion)
+  || APP_VERSION;
 const UPDATE_CONFIG = readUpdateConfig(APP_PACKAGE);
 const qishuiAudioDecryptor = new TrackDecryptor();
 const qishuiAudioDecryptCache = new Map();
@@ -679,6 +682,7 @@ function normalizeManifestUpdateInfo(data) {
     preview: false,
     updateAvailable: data.updateAvailable != null ? !!data.updateAvailable : compareVersions(latestVersion, APP_VERSION) > 0,
     currentVersion: APP_VERSION,
+    displayVersion: (typeof APP_DISPLAY_VERSION === 'string' ? APP_DISPLAY_VERSION : APP_VERSION),
     latestVersion,
     release: {
       tagName: release.tagName || release.tag_name || data.tagName || ('v' + latestVersion),
@@ -793,6 +797,7 @@ function localUpdateFallback(reason, opts) {
     preview: UPDATE_CONFIG.preview,
     updateAvailable: false,
     currentVersion: APP_VERSION,
+    displayVersion: (typeof APP_DISPLAY_VERSION === 'string' ? APP_DISPLAY_VERSION : APP_VERSION),
     latestVersion: APP_VERSION,
     release: {
       tagName: 'v' + APP_VERSION,
@@ -921,6 +926,7 @@ function parseLatestYmlUpdateInfo(text, reason) {
     preview: false,
     updateAvailable: compareVersions(latestVersion, APP_VERSION) > 0,
     currentVersion: APP_VERSION,
+    displayVersion: (typeof APP_DISPLAY_VERSION === 'string' ? APP_DISPLAY_VERSION : APP_VERSION),
     latestVersion,
     release: {
       tagName: 'v' + latestVersion,
@@ -979,6 +985,7 @@ async function fetchLatestUpdateInfo() {
       preview: false,
       updateAvailable: compareVersions(latestVersion, APP_VERSION) > 0,
       currentVersion: APP_VERSION,
+    displayVersion: (typeof APP_DISPLAY_VERSION === 'string' ? APP_DISPLAY_VERSION : APP_VERSION),
       latestVersion,
       release: {
         tagName: data.tag_name || ('v' + latestVersion),
@@ -4982,6 +4989,8 @@ const server = http.createServer(async (req, res) => {
       name: APP_PACKAGE.name || 'mineradio',
       productName: APP_PACKAGE.productName || 'Mineradio',
       version: APP_VERSION,
+      displayVersion: (typeof APP_DISPLAY_VERSION === 'string' ? APP_DISPLAY_VERSION : APP_VERSION),
+      semverVersion: APP_VERSION,
       update: {
         provider: UPDATE_CONFIG.provider,
         configured: UPDATE_CONFIG.configured,
@@ -7225,3 +7234,4 @@ server.listen(PORT, HOST, () => {
 server.clearAllLoginCredentials = clearAllRuntimeLoginCredentials;
 
 module.exports = server;
+

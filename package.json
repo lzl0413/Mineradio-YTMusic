@@ -7,6 +7,7 @@
   "license": "GPL-3.0-only",
   "main": "desktop/main.js",
   "private": true,
+  "shortVersionWindows": "2.2.0.1",
   "scripts": {
     "start": "electron .",
     "build:win": "electron-builder --win nsis",
@@ -16,6 +17,7 @@
   "build": {
     "appId": "com.mineradio.desktop",
     "productName": "Mineradio",
+    "buildVersion": "2.2.0.1",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -72,7 +74,7 @@
       "uninstallerSidebar": "build/installerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp",
       "include": "build/installer.nsh",
-      "artifactName": "Mineradio-${version}-Setup.${ext}"
+      "artifactName": "Mineradio-2.2.0.1-Beta-Setup.${ext}"
     },
     "publish": [
       {
@@ -83,6 +85,8 @@
     ]
   },
   "mineradio": {
+    "displayVersion": "2.2.0.1 Beta",
+    "channel": "beta",
     "update": {
       "provider": "github",
       "owner": "XxHuberrr",

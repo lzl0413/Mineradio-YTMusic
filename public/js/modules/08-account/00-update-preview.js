@@ -95,6 +95,7 @@ function applyLatestUpdateInfo(data) {
   data = data || {};
   var release = data.release || {};
   updatePreviewState.currentVersion = data.currentVersion || updatePreviewState.currentVersion;
+  updatePreviewState.displayVersion = data.displayVersion || updatePreviewState.displayVersion || updatePreviewState.currentVersion;
   updatePreviewState.version = data.latestVersion || release.version || updatePreviewState.currentVersion;
   updatePreviewState.configured = !!data.configured;
   updatePreviewState.preview = !!data.preview;
@@ -163,7 +164,7 @@ function renderUpdatePreviewPanel() {
   var version = document.getElementById('update-modal-version');
   var hero = document.getElementById('update-hero-main');
   var list = document.getElementById('update-list');
-  if (version) version.textContent = 'v' + updatePreviewState.version;
+  if (version) version.textContent = 'v' + (updatePreviewState.displayVersion || updatePreviewState.version);
   if (hero) hero.textContent = updatePreviewState.hero || '当前版本已是最新。';
   if (list) {
     var notes = Array.isArray(updatePreviewState.notes) && updatePreviewState.notes.length

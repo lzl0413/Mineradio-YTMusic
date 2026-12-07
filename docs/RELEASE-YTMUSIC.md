@@ -1,4 +1,4 @@
-# Mineradio YouTube Music 二创版 · v2.2.0-ytmusic.2
+# Mineradio YouTube Music 二创版 · v2.2.0.1 Beta
 
 这是 [XxHuberrr/Mineradio-paused](https://github.com/XxHuberrr/Mineradio-paused) 的非官方二创版本，
 在保留原项目 GPL-3.0 授权与署名的基础上，新增 YouTube Music 支持。
@@ -66,5 +66,5 @@ npm start
 ## 校验
 
 ```text
-SHA256: 57870F511CBE781657307870C91AA74EB7B8E1EB57F6A6AE932046B882E81B08
+SHA256: 141622D7B93CBC733B01A7DF539218E52CFB0AEAFEBAA050E09FCD27F133A9F0
 ```
