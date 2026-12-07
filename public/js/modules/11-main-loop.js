@@ -603,9 +603,11 @@ function animate() {
   var shelfStepDt = consumeFrameGate(mainFrameGates.shelf, now, dt, targetMainShelfFps(now), false, 'shelf-manager');
   if (shelfStepDt > 0 && shelfManager) shelfManager.update(shelfStepDt);
   if (perfProbe && perfProbe.markSince) perfProbe.markSince('visual.shelf-manager', shelfPerfStart);
+  // Stage Radio 打开时 3D 画面整个被盖住：3D 歌词、歌词粒子和最后的绘制都先停，省下的算力留给 Stage Radio（关掉马上恢复）
+  var coveredByStageRadio = typeof stageRadio !== 'undefined' && stageRadio && stageRadio.open && document.body.classList.contains('sr-open');
   var lyricsParticlePerfStart = performance.now();
   var lyricsParticleStepDt = consumeFrameGate(mainFrameGates.lyricsParticles, now, dt, targetMainLyricsParticleFps(now), false, 'lyrics-particles');
-  if (lyricsParticleStepDt > 0) tickLyricsParticles();
+  if (lyricsParticleStepDt > 0 && !coveredByStageRadio) tickLyricsParticles();
   if (perfProbe && perfProbe.markSince) perfProbe.markSince('visual.lyrics-particles', lyricsParticlePerfStart);
   var homeAudioPerfStart = performance.now();
   var homeAudioStepDt = consumeFrameGate(mainFrameGates.homeAudio, now, dt, targetMainHomeAudioFps(now), false, 'home-audio');
@@ -674,7 +676,7 @@ function animate() {
   if (perfProbe && perfProbe.markSince) perfProbe.markSince('visual.sonic-workshop', sonicWorkshopPerfStart);
   var stageLyricsPerfStart = performance.now();
   var stageLyricsStepDt = consumeFrameGate(mainFrameGates.stageLyrics, now, dt, targetMainStageLyricsFps(now), false, 'stage-lyrics');
-  if (stageLyricsStepDt > 0) updateStageLyrics3D(stageLyricsStepDt);
+  if (stageLyricsStepDt > 0 && !coveredByStageRadio) updateStageLyrics3D(stageLyricsStepDt);
   if (perfProbe && perfProbe.markSince) perfProbe.markSince('visual.stage-lyrics', stageLyricsPerfStart);
   var desktopOverlayPerfStart = performance.now();
   var desktopOverlayStepDt = consumeFrameGate(mainFrameGates.desktopOverlay, now, dt, targetMainDesktopOverlayFps(now), false, 'desktop-overlay');
@@ -689,7 +691,7 @@ function animate() {
   }
 
   var rendererPerfStart = performance.now();
-  renderer.render(scene, camera);
+  if (!coveredByStageRadio) renderer.render(scene, camera);
   if (perfProbe && perfProbe.markSince) perfProbe.markSince('renderer.render', rendererPerfStart);
   var frameCostMs = performance.now() - framePerfStart;
   if (typeof sampleAdaptiveFrameCost === 'function') {
