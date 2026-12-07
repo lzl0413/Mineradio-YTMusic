@@ -111,6 +111,8 @@ Cookie 保存在 `.ytmusic-cookie`。
 
 ![搜索音源筛选](./assets/ytmusic/search-filter-location.png)
 - **歌单**：登录后，右侧歌单栏会出现「YouTube Music 歌单」分组；「我喜欢的音乐」是内置虚拟歌单。
+- **首页音乐发现 / 平台推荐**：默认打开 YouTube Music，读取首页实时推荐 Feed；也可以切回网易云、汽水、QQ、酷狗。
+- **首页「为你挑选」**：登录 YouTube Music 后会混入 YT 首页实时歌曲，定时刷新。
 - **播放**：点任意 YT 搜索结果即可；封面、标题、音质标签会显示 `YT`。
 - **音质**：设置里可为 YouTube Music 选择「YouTube 最佳 / 160k / 128k」；浏览器登录 + Premium 时优先 256k AAC（itag 141）。
 - **歌词**：优先使用 QQ 音乐的精确 LRC，其次网易云，最后 YouTube Music 自带文本；因此大多数歌曲会逐行实时滚动，而不是 3 行占位。

@@ -118,6 +118,7 @@ const {
   loginYtmusicWithCookie,
   logoutYtmusic,
   handleYtmusicSearch,
+  handleYtmusicHomeFeed,
   handleYtmusicUserPlaylists,
   handleYtmusicPlaylistTracks,
   handleYtmusicAlbumDetail,
@@ -5964,6 +5965,17 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       console.error('[YtmusicSearch]', err);
       sendJSON(res, { provider: 'ytmusic', error: err.message, message: err.message, songs: [] }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/home') {
+    try {
+      const limit = Math.max(4, Math.min(30, parseInt(url.searchParams.get('limit') || '18', 10) || 18));
+      sendJSON(res, await handleYtmusicHomeFeed(limit));
+    } catch (err) {
+      console.error('[YtmusicHome]', err);
+      sendJSON(res, { provider: 'ytmusic', songs: [], total: 0, error: err.message, message: err.message }, 500);
     }
     return;
   }

@@ -172,7 +172,13 @@ async function loadHomeDiscover(force) {
     homeDiscoverState.loggedIn = !!(data && data.loggedIn) || hasAnyPlatformLogin();
     homeDiscoverState.mode = data && data.mode || (homeDiscoverState.loggedIn ? 'member' : 'starter');
     homeDiscoverState.songs = homeDiscoverState.loggedIn ? (data && data.dailySongs || []).map(cloneSong) : [];
-    homeDiscoverState.playlists = homeDiscoverState.loggedIn ? ((data && data.playlists && data.playlists.length) ? data.playlists : userPlaylists.slice(0, 10)) : [];
+    var neteaseFallbackPlaylists = (Array.isArray(userPlaylists) ? userPlaylists : []).filter(function (pl) {
+      return (pl && (pl.provider || 'netease')) === 'netease';
+    }).slice(0, 10);
+    var discoveredPlaylists = (data && data.playlists || []).filter(function (pl) {
+      return (pl && (pl.provider || 'netease')) === 'netease';
+    });
+    homeDiscoverState.playlists = homeDiscoverState.loggedIn ? (discoveredPlaylists.length ? discoveredPlaylists : neteaseFallbackPlaylists) : [];
     homeDiscoverState.podcasts = homeDiscoverState.loggedIn ? (data && data.podcasts || []) : [];
     homeDiscoverState.updatedAt = Number(data && data.updatedAt) || Date.now();
     homeDiscoverState.loaded = true;

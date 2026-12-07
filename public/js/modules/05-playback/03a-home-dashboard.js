@@ -1,4 +1,7 @@
 var homeDashboardReviewOffset = 0;
+var homeYtmusicLiveSongs = [];
+var homeYtmusicLiveAt = 0;
+var homeYtmusicLiveLoading = false;
 var homeDashboardHeroFingerprint = '';
 var homeDashboardQuickFingerprint = '';
 var homeDashboardDiscoveryFingerprint = '';
@@ -23,10 +26,11 @@ var HOME_PLATFORM_DAILY_OVERSCAN_ROWS = 3;
 var HOME_PLATFORM_DAILY_MAX_RENDERED_CARDS = 24;
 var homePlatformRecommendationState = {
   open: false,
-  source: 'netease',
+  source: 'ytmusic',
   previousFocus: null,
   neteaseLoading: false,
   feeds: {
+    ytmusic: { loading: false, loaded: false, songs: [], error: '', message: '', mode: '', source: '', fallback: false, provenance: '' },
     qishui: { loading: false, loaded: false, songs: [], error: '', message: '', mode: '', source: '', fallback: false, provenance: '' },
     kugou: { loading: false, loaded: false, songs: [], error: '', message: '', mode: '', source: '', fallback: false, provenance: '' },
   },
@@ -715,6 +719,7 @@ function homeDashboardDiscoverySongs() {
   }
 
   addSongs(homeDiscoverState && homeDiscoverState.songs);
+  addSongs(homeYtmusicLiveSongs);
   addSongs(playQueue);
   if (Array.isArray(userPlaylists)) {
     userPlaylists.forEach(function (item) { addSongs(item && item.songs); });
@@ -735,6 +740,27 @@ function homeDashboardDiscoverySongs() {
     picked.push(candidate);
   }
   return picked;
+}
+
+async function loadHomeYtmusicLiveSongs(force) {
+  if (homeYtmusicLiveLoading) return;
+  if (!force && Date.now() - homeYtmusicLiveAt < 5 * 60 * 1000) return;
+  if (typeof ytmusicLoginStatus === 'undefined' || !ytmusicLoginStatus || !ytmusicLoginStatus.loggedIn) return;
+  homeYtmusicLiveLoading = true;
+  try {
+    var data = await apiJson('/api/ytmusic/home?limit=12&t=' + Date.now(), { timeoutMs: 15000 });
+    var songs = data && Array.isArray(data.songs) ? data.songs : [];
+    if (songs.length) {
+      homeYtmusicLiveSongs = songs.map(cloneSong);
+      homeYtmusicLiveAt = Date.now();
+      homeDashboardDiscoveryFingerprint = '';
+      if (emptyHomeActive) renderHomeDashboardDiscovery();
+    }
+  } catch (error) {
+    console.warn('[HomeYtmusicLive]', error);
+  } finally {
+    homeYtmusicLiveLoading = false;
+  }
 }
 
 function renderHomeDashboardDiscovery() {
@@ -852,11 +878,12 @@ function openHomeDashboardLibrary() {
 }
 
 function openHomeDashboardCharts() {
-  openHomePlatformRecommendations('netease');
+  openHomePlatformRecommendations(ytmusicLoginStatus && ytmusicLoginStatus.loggedIn ? 'ytmusic' : 'netease');
 }
 
 function homePlatformRecommendationSourceLabel(source) {
   return {
+    ytmusic: 'YouTube Music',
     netease: '网易云',
     qishui: '汽水',
     qq: 'QQ 音乐',
@@ -866,6 +893,13 @@ function homePlatformRecommendationSourceLabel(source) {
 
 function homePlatformRecommendationFeedConfig(source) {
   return {
+    ytmusic: {
+      endpoint: '/api/ytmusic/home?limit=18',
+      sectionTitle: '实时推荐',
+      cardLabel: 'YouTube Music 实时推荐',
+      readyText: '来自 YouTube Music 首页实时推荐',
+      playlistName: 'YouTube Music 实时推荐',
+    },
     qishui: {
       endpoint: '/api/qishui/feed?limit=12',
       sectionTitle: '推荐 Feed',
@@ -1069,9 +1103,11 @@ function renderHomePlatformRecommendations() {
       var feedFailed = !!feedState.error && !authRequired;
       status.textContent = feedFailed ? sourceLabel + '推荐读取失败' : sourceLabel + '暂未返回推荐内容';
       status.classList.toggle('is-error', feedFailed);
-      list.innerHTML = homePlatformRecommendationEmptyHtml(source, feedState.message || (feedFailed
-        ? '推荐接口当前不可用，未使用关键词搜索补位。'
-        : '连接' + sourceLabel + '后可读取平台推荐，未使用关键词搜索替代。'));
+      list.innerHTML = homePlatformRecommendationEmptyHtml(source, feedState.message || (source === 'ytmusic'
+        ? '登录 YouTube Music 后可读取首页实时推荐；未使用关键词搜索补位。'
+        : (feedFailed
+          ? '推荐接口当前不可用，未使用关键词搜索补位。'
+          : '连接' + sourceLabel + '后可读取平台推荐，未使用关键词搜索替代。')));
     }
     return;
   }
@@ -1139,7 +1175,7 @@ async function loadHomePlatformFeedRecommendations(source, force) {
 }
 
 async function loadHomePlatformRecommendations(source, force) {
-  homePlatformRecommendationState.source = source || 'netease';
+  homePlatformRecommendationState.source = source || 'ytmusic';
   renderHomePlatformRecommendations();
   try {
     if (homePlatformRecommendationState.source === 'netease') {
@@ -1207,7 +1243,7 @@ function bindHomePlatformRecommendationControls() {
     closeHomePlatformRecommendations();
     if (kind === 'netease-playlist' && typeof openHomePlaylist === 'function') openHomePlaylist(index);
     else if (kind === 'netease-song' && typeof playHomeSong === 'function') playHomeSong(index);
-    else if (/^(qishui|kugou|spotify)-song$/.test(kind)) playHomePlatformFeedSong(kind.replace(/-song$/, ''), index);
+    else if (/^(ytmusic|qishui|kugou|spotify)-song$/.test(kind)) playHomePlatformFeedSong(kind.replace(/-song$/, ''), index);
   });
   if (list) list.addEventListener('scroll', scheduleHomePlatformDailyWindowRender, { passive: true });
   window.addEventListener('resize', scheduleHomePlatformDailyWindowRender, { passive: true });
@@ -1232,12 +1268,14 @@ function openHomePlatformRecommendations(preferredSource) {
   homePlatformRecommendationState.open = true;
   mask.classList.add('show');
   mask.setAttribute('aria-hidden', 'false');
-  var defaultSource = loginStatus && loginStatus.loggedIn
-    ? 'netease'
-    : (qishuiLoginStatus && (qishuiLoginStatus.loggedIn || qishuiLoginStatus.configured)
-      ? 'qishui'
-      : (kugouLoginStatus && kugouLoginStatus.loggedIn ? 'kugou' : 'netease'));
-  var source = /^(netease|qishui|qq|kugou)$/.test(String(preferredSource || '')) ? preferredSource : defaultSource;
+  var defaultSource = ytmusicLoginStatus && ytmusicLoginStatus.loggedIn
+    ? 'ytmusic'
+    : (loginStatus && loginStatus.loggedIn
+      ? 'netease'
+      : (qishuiLoginStatus && (qishuiLoginStatus.loggedIn || qishuiLoginStatus.configured)
+        ? 'qishui'
+        : (kugouLoginStatus && kugouLoginStatus.loggedIn ? 'kugou' : 'netease')));
+  var source = /^(netease|qishui|qq|kugou|ytmusic)$/.test(String(preferredSource || '')) ? preferredSource : defaultSource;
   loadHomePlatformRecommendations(source, false);
   setTimeout(function () {
     var activeTab = mask.querySelector('[data-home-recommend-source="' + source + '"]');
@@ -1265,6 +1303,7 @@ function scheduleHomeDashboardRefresh() {
 }
 
 function renderHomeDashboard() {
+  if (emptyHomeActive) loadHomeYtmusicLiveSongs(false);
   renderHomeDashboardHero();
   renderHomeDashboardQuickCards();
   renderHomeInsightDock();

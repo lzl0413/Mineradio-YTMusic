@@ -170,6 +170,28 @@ test('YouTube Music lyrics fall back to timed QQ/NetEase LRC', () => {
   assert.match(lyricSource, /'lyrics-v3'/);
 });
 
+test('YouTube Music exposes a live home feed for discovery', () => {
+  const apiSource = fs.readFileSync(path.join(appRoot, 'ytmusic-api.js'), 'utf8');
+  assert.match(apiSource, /async function handleYtmusicHomeFeed/);
+  assert.match(apiSource, /collectHomeFeedSongs/);
+  assert.match(apiSource, /ytmusic-home/);
+  const serverSource = fs.readFileSync(path.join(appRoot, 'server.js'), 'utf8');
+  assert.match(serverSource, /'\/api\/ytmusic\/home'/);
+  assert.match(serverSource, /handleYtmusicHomeFeed/);
+  const dashboard = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '05-playback', '03a-home-dashboard.js'), 'utf8');
+  assert.match(dashboard, /ytmusic: 'YouTube Music'/);
+  assert.match(dashboard, /endpoint: '\/api\/ytmusic\/home\?limit=18'/);
+  assert.match(dashboard, /source: 'ytmusic'/);
+  const html = fs.readFileSync(path.join(appRoot, 'public', 'index.html'), 'utf8');
+  assert.match(html, /data-home-recommend-source="ytmusic" aria-selected="true"/);
+});
+
+test('NetEase recommendation fallback excludes YouTube Music playlists', () => {
+  const source = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '05-playback', '03-home-discover-weather.js'), 'utf8');
+  assert.match(source, /neteaseFallbackPlaylists/);
+  assert.match(source, /pl\.provider \|\| 'netease'/);
+});
+
 test('mixed search exposes a provider filter', () => {
   const searchSource = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '05-playback', '07-search.js'), 'utf8');
   assert.match(searchSource, /SEARCH_SOURCE_FILTER_STORE_KEY/);

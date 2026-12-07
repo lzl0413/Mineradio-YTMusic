@@ -10,6 +10,7 @@
 
 - YouTube Music：Google 设备码登录 + 系统浏览器 Cookie 登录
 - 读取 YouTube Music 资料库歌单、会员 256k 音质
+- 首页音乐发现 / 平台推荐默认 YouTube Music，支持 YT 首页实时 Feed
 - YouTube Music 搜索、播放、歌词、专辑详情
 - 歌词回退：QQ 音乐 → 网易云 → YouTube Music 文本
 - 搜索栏「音源」筛选：可只保留 YouTube Music 等指定平台

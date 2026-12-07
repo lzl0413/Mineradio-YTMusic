@@ -33,6 +33,7 @@ const LYRIC_TTL_MS = 30 * 60 * 1000;
 const PROFILE_TTL_MS = 10 * 60 * 1000;
 const VERIFY_TTL_MS = 5 * 60 * 1000;
 const URL_TTL_MS = 30 * 60 * 1000;
+const HOME_FEED_TTL_MS = 60 * 1000;
 const MAX_PENDING_LOGINS = 2;
 
 const AUDIO_ITAG_PREFERENCE = {
@@ -66,6 +67,7 @@ const runtime = {
   playlistCache: new Map(),
   lyricCache: new Map(),
   urlCache: new Map(),
+  homeCache: new Map(),
 };
 
 function oauthFilePath() {
@@ -145,6 +147,7 @@ function clearDataCaches() {
   runtime.playlistCache.clear();
   runtime.lyricCache.clear();
   runtime.urlCache.clear();
+  runtime.homeCache.clear();
   runtime.profile = null;
   runtime.profileAt = 0;
   runtime.verifiedAt = 0;
@@ -945,6 +948,50 @@ async function handleYtmusicSearch(keywords, limit, offset) {
     });
 }
 
+function collectHomeFeedSongs(feed, limit) {
+  const songs = [];
+  const seen = new Set();
+  const sections = feed && Array.isArray(feed.sections) ? feed.sections : [];
+  for (const section of sections) {
+    const items = (section && (section.contents || section.items)) || [];
+    for (const item of items) {
+      if (!item || (item.item_type !== 'song' && item.item_type !== 'video')) continue;
+      const song = mapParsedTrack(item, {});
+      if (!song || seen.has(song.id)) continue;
+      seen.add(song.id);
+      songs.push(song);
+      if (songs.length >= limit) return { songs, sectionCount: sections.length };
+    }
+  }
+  return { songs, sectionCount: sections.length };
+}
+
+async function handleYtmusicHomeFeed(limit) {
+  const lim = Math.max(4, Math.min(30, Math.floor(Number(limit) || 12)));
+  const cacheKey = 'home|' + lim;
+  const cached = getCache(runtime.homeCache, cacheKey);
+  if (cached) return Object.assign({}, cached, { cached: true });
+  const client = await getReadClient(false);
+  let feedData;
+  try {
+    feedData = collectHomeFeedSongs(await client.music.getHomeFeed(), lim);
+  } catch (err) {
+    const anon = await getAnonClient();
+    if (client === anon) throw err;
+    feedData = collectHomeFeedSongs(await anon.music.getHomeFeed(), lim);
+  }
+  const result = {
+    provider: YT_PROVIDER,
+    songs: feedData.songs,
+    total: feedData.songs.length,
+    sections: feedData.sectionCount,
+    source: 'ytmusic-home',
+    updatedAt: Date.now(),
+  };
+  setCache(runtime.homeCache, cacheKey, result, HOME_FEED_TTL_MS);
+  return result;
+}
+
 function extractPlaylistsFromLibrary(library) {
   const out = [];
   const seen = new Set();
@@ -1357,6 +1404,7 @@ module.exports = {
   loginYtmusicWithCookie,
   logoutYtmusic,
   handleYtmusicSearch,
+  handleYtmusicHomeFeed,
   handleYtmusicUserPlaylists,
   handleYtmusicPlaylistTracks,
   handleYtmusicAlbumDetail,
