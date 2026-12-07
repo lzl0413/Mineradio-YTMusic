@@ -1,4 +1,4 @@
-function readProviderVipAuditState() {
+﻿function readProviderVipAuditState() {
   try {
     var raw = localStorage.getItem(PROVIDER_VIP_AUDIT_STORE_KEY) || '{}';
     var parsed = JSON.parse(raw);
@@ -455,8 +455,8 @@ function startQishuiLoginStatusAutoRefresh() {
 function normalizeYtmusicLoginStatus(info) {
   var fallback = {
     provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false,
-    cookieConfigured: false, preview: false, nickname: 'YouTube Music', userId: '',
-    avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false,
+    cookieConfigured: false, preview: false, nickname: 'YT Music', userId: '',
+    avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, membershipKnown: false,
     libraryReady: false, searchReady: true, publicCatalog: true, stale: false, capabilities: {}
   };
   var capabilities = info && info.capabilities || {};
@@ -484,7 +484,7 @@ async function refreshYtmusicLoginStatus() {
     var prevLogged = !!ytmusicLoginStatus.loggedIn;
     ytmusicLoginStatus = normalizeYtmusicLoginStatus(info);
     if (!ytmusicLoginStatus.loggedIn) {
-      if (prevLogged || ytmusicLoginWasLoggedIn) showToast('YouTube Music 登录已失效，请重新授权');
+      if (prevLogged || ytmusicLoginWasLoggedIn) showToast('YT Music 登录已失效，请重新授权');
       ytmusicPlaylists = [];
       userPlaylists = userPlaylists.filter(function (pl) { return pl && pl.provider !== 'ytmusic'; });
       playlistCatalogRevision += 1;

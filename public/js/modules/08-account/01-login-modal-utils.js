@@ -222,7 +222,7 @@ function platformMeta(provider) {
   if (provider === 'qq') return { key: 'qq', short: 'QQ', label: 'QQ 音乐', app: 'QQ 音乐 App', dot: 'qq' };
   if (provider === 'kugou') return { key: 'kugou', short: 'KG', label: '酷狗音乐', app: '酷狗音乐 App', dot: 'kugou' };
   if (provider === 'qishui') return { key: 'qishui', short: 'QS', label: '汽水音乐', app: '汽水音乐 App', dot: 'qishui' };
-  if (provider === 'ytmusic') return { key: 'ytmusic', short: 'YT', label: 'YouTube Music', app: 'Google 账号', dot: 'ytmusic' };
+  if (provider === 'ytmusic') return { key: 'ytmusic', short: 'YT', label: 'YT Music', app: 'Google 账号', dot: 'ytmusic' };
   if (provider === 'spotify') return { key: 'spotify', short: 'SP', label: 'Spotify', app: 'Spotify', dot: 'spotify' };
   return { key: 'netease', short: 'NE', label: '网易云音乐', app: '网易云音乐 App', dot: 'netease' };
 }
@@ -308,6 +308,7 @@ function providerMembershipNeedsSync(provider, status) {
     (typeof qqLoginNeedsAuthorizationRefresh === 'function' && qqLoginNeedsAuthorizationRefresh(status)) ||
     (typeof qqMembershipNeedsSync === 'function' && qqMembershipNeedsSync(status))
   );
+  if (provider === 'ytmusic') return status.membershipKnown !== true;
   if (provider !== 'kugou' && provider !== 'qishui') return false;
   return !!(status.stale || status.membershipStale ||
     (provider === 'kugou' ? status.membershipVerified !== true : status.membershipKnown !== true));
@@ -379,6 +380,7 @@ function renderTopAccountPill(provider, opts) {
   var meta = platformMeta(provider);
   st = st || {};
   var displayName = loggedIn ? ((provider === 'qq' && st.preview) ? '待接入' : providerAccountIdentity(provider, st)) : meta.label;
+  if (provider === 'ytmusic') displayName = 'YT';
   var vipTag = providerVipBadge(provider, st, '', true);
   return '<span class="top-account-pill ' + (loggedIn ? 'online' : 'offline') + '" data-account-provider="' + escHtml(provider) + '">' +
     '<img src="' + providerAvatarSrc(provider, st) + '" alt="">' +

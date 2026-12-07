@@ -96,7 +96,7 @@ test('account and playlist surfaces recognise ytmusic', () => {
     this.meta = platformMeta;
   `, {});
   assert.equal(accountSandbox.normalize('ytmusic'), 'ytmusic');
-  assert.equal(accountSandbox.meta('ytmusic').label, 'YouTube Music');
+  assert.equal(accountSandbox.meta('ytmusic').label, 'YT Music');
   assert.equal(accountSandbox.meta('ytmusic').short, 'YT');
 
   const playlistSource = read('public/js/modules/06-lyrics/02-playlist-detail.js');

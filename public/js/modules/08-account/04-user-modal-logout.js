@@ -1,4 +1,4 @@
-function loggedProviderCount() {
+﻿function loggedProviderCount() {
   return ['netease', 'qq', 'kugou', 'qishui', 'ytmusic'].filter(function (key) { return hasPlatformLogin(key); }).length;
 }
 function updateUserModalUi() {
@@ -39,7 +39,10 @@ function updateUserModalUi() {
       vipEl.textContent = qishuiMode + '  /  ' + qishuiSync;
       vipEl.style.color = 'rgba(69,214,143,0.78)';
     } else if (activeAccountProvider === 'ytmusic') {
-      var ytMode = st && st.loggedIn ? ('YouTube Music 已登录' + (st.libraryReady ? ' / 资料库可读' : (st.libraryNeedsCookie ? ' / 音乐库需浏览器登录' : ' / 资料库待验证'))) : 'YouTube Music 未登录';
+      var ytMembership = st && st.membershipKnown
+        ? (st.isVip ? ' / Premium 会员' : ' / 普通账号')
+        : ' / 会员状态待确认';
+      var ytMode = st && st.loggedIn ? ('YT Music 已登录' + (st.libraryReady ? ' / 资料库可读' : (st.libraryNeedsCookie ? ' / 音乐库需浏览器登录' : ' / 资料库待验证')) + ytMembership) : 'YT Music 未登录';
       vipEl.textContent = ytMode + '  /  ' + ((st && st.credentialType === 'cookie') ? 'Cookie 会话' : 'Google 设备码授权');
       vipEl.style.color = 'rgba(255,77,94,0.82)';
     } else if (activeAccountProvider === 'spotify') {
@@ -62,12 +65,12 @@ function updateUserModalUi() {
   if (addQQ) addQQ.textContent = hasPlatformLogin('qq') ? '查看 QQ 音乐' : '补登 QQ 音乐';
   if (addKugou) addKugou.textContent = hasPlatformLogin('kugou') ? '查看酷狗音乐' : '补登酷狗音乐';
   if (addQishui) addQishui.textContent = hasPlatformLogin('qishui') ? '重新登录汽水' : '登录汽水音乐';
-  if (addYtmusic) addYtmusic.textContent = hasPlatformLogin('ytmusic') ? '查看 YouTube Music' : '登录 YouTube Music';
+  if (addYtmusic) addYtmusic.textContent = hasPlatformLogin('ytmusic') ? '查看 YT Music' : '登录 YT Music';
   if (logoutBtn) logoutBtn.textContent =
     activeAccountProvider === 'qq' ? '退出 QQ 音乐' :
     (activeAccountProvider === 'kugou' ? '退出酷狗音乐' :
     (activeAccountProvider === 'qishui' ? '清除汽水登录态' :
-    (activeAccountProvider === 'ytmusic' ? '退出 YouTube Music' :
+    (activeAccountProvider === 'ytmusic' ? '退出 YT Music' :
     (activeAccountProvider === 'spotify' ? '退出 Spotify' : '退出网易云'))));
   if (hint) hint.textContent = dualAccountMode
     ? '右上角已切换为多平台并排展示。'
@@ -150,7 +153,7 @@ function resetAllProviderRendererLoginState() {
   kugouLoginStatus = { provider: 'kugou', loggedIn: false, preview: false, nickname: '酷狗音乐', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, playbackKeyReady: false };
   qishuiLoginStatus = { provider: 'qishui', loggedIn: false, configured: false, oauthConfigured: false, oauthMissing: [], preview: false, nickname: '汽水音乐', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, playbackKeyReady: false, playbackMode: 'recommend-match' };
   spotifyLoginStatus = { provider: 'spotify', loggedIn: false, configured: false, oauthConfigured: false, oauthMissing: [], preview: false, nickname: 'Spotify', userId: '', avatar: '', product: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, playbackKeyReady: false, playbackMode: 'recommend-match', tokenConfigured: false, tokenFileExists: false, credentialsFileExists: false, localConfigMissing: false };
-  ytmusicLoginStatus = { provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false, cookieConfigured: false, preview: false, nickname: 'YouTube Music', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, libraryReady: false, searchReady: true, publicCatalog: true, capabilities: {} };
+  ytmusicLoginStatus = { provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false, cookieConfigured: false, preview: false, nickname: 'YT Music', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, libraryReady: false, searchReady: true, publicCatalog: true, capabilities: {} };
   loginStatusChecked = true;
   loginStatusCheckFailed = false;
   neteasePlaylists = [];
@@ -234,7 +237,7 @@ async function logoutAllAccountsAndResetEasterEgg() {
 async function logoutActiveAccount() {
   if (activeAccountProvider === 'ytmusic') {
     try { await apiJson('/api/ytmusic/logout'); } catch (e) { }
-    ytmusicLoginStatus = { provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false, cookieConfigured: false, preview: false, nickname: 'YouTube Music', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, libraryReady: false, searchReady: true, publicCatalog: true, capabilities: {} };
+    ytmusicLoginStatus = { provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false, cookieConfigured: false, preview: false, nickname: 'YT Music', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, libraryReady: false, searchReady: true, publicCatalog: true, capabilities: {} };
     ytmusicPlaylists = [];
     userPlaylists = userPlaylists.filter(function (pl) { return pl.provider !== 'ytmusic'; });
     playlistCatalogRevision += 1;

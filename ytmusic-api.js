@@ -481,6 +481,17 @@ function cookieLooksUsable(cookie) {
 // --------------------------------------------------------------------
 //  Profile / status
 // --------------------------------------------------------------------
+async function detectYtmusicPremium(client) {
+  try {
+    const response = await client.actions.execute('/browse', { browseId: 'FEpremium_member_hub' }, { client: 'YTMUSIC' });
+    const json = JSON.stringify(response && (response.data || response) || '');
+    const text = json.toLowerCase();
+    if (/member since|premium benefits enjoyed|included in your premium membership/.test(text)) return true;
+    if (/get youtube premium|try premium|join premium|premium is not available|start your premium/.test(text)) return false;
+  } catch (_) {}
+  return null;
+}
+
 async function fetchProfile(client) {
   let name = '';
   let avatar = '';
@@ -507,7 +518,18 @@ async function fetchProfile(client) {
       return true;
     });
   } catch (_) {}
-  return { nickname: name, avatar: avatar, userId: userId, ok: ok || !!name };
+  const premium = await detectYtmusicPremium(client);
+  return {
+    nickname: name,
+    avatar: avatar,
+    userId: userId,
+    ok: ok || !!name,
+    isVip: premium === true,
+    vipType: premium === true ? 1 : 0,
+    vipLevel: premium === true ? 'vip' : 'none',
+    isSvip: false,
+    membershipKnown: premium !== null,
+  };
 }
 
 async function resolveProfile(client, force) {
@@ -592,13 +614,14 @@ async function getYtmusicStatus(options) {
     publicCatalog: true,
     libraryReady: false,
     libraryNeedsCookie: false,
-    nickname: 'YouTube Music',
+    nickname: 'YT Music',
     userId: '',
     avatar: '',
     vipType: 0,
     vipLevel: 'none',
     isVip: false,
     isSvip: false,
+    membershipKnown: false,
     preview: false,
     capabilities: {
       search: true,
@@ -637,9 +660,14 @@ async function getYtmusicStatus(options) {
     loggedIn: !!(verify && verify.loggedIn),
     libraryReady: !!(verify && verify.libraryReady),
     libraryNeedsCookie: error === 'YTMUSIC_LIBRARY_NEEDS_COOKIE',
-    nickname: profile.nickname || 'YouTube Music',
+    nickname: profile.nickname || 'YT Music',
     userId: profile.userId || '',
     avatar: profile.avatar || '',
+    vipType: profile.isVip ? 1 : 0,
+    vipLevel: profile.isVip ? 'vip' : 'none',
+    isVip: !!profile.isVip,
+    isSvip: false,
+    membershipKnown: !!profile.membershipKnown,
     capabilities: Object.assign({}, base.capabilities, {
       playlists: !!(verify && verify.loggedIn && verify.libraryReady),
       likeRead: false,

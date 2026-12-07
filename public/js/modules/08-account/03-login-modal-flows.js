@@ -1,4 +1,4 @@
-var loginRefreshRequestSeq = 0;
+﻿var loginRefreshRequestSeq = 0;
 var loginWorkflowDrag = null;
 var LOGIN_WORKFLOW_CONNECTION_STORE_KEY = 'mineradio-login-workflow-connections-v1';
 var LOGIN_WORKFLOW_PROVIDERS = ['netease', 'qq', 'kugou', 'qishui', 'ytmusic'];
@@ -892,8 +892,8 @@ function openQishuiPublicSearch() {
 }
 function ytmusicLoginStatusText(info) {
   info = info || ytmusicLoginStatus || {};
-  if (info.stale) return 'YouTube Music 连接暂时不可用，账号状态待同步';
-  if (info.loggedIn) return 'YouTube Music 已登录 · ' + (info.nickname || 'Google 账号') + (info.libraryReady ? ' / 资料库可读' : (info.libraryNeedsCookie ? ' / 音乐库需浏览器登录' : ' / 资料库待验证'));
+  if (info.stale) return 'YT Music 连接暂时不可用，账号状态待同步';
+  if (info.loggedIn) return 'YT Music 已登录 · ' + (info.nickname || 'Google 账号') + (info.libraryReady ? ' / 资料库可读' : (info.libraryNeedsCookie ? ' / 音乐库需浏览器登录' : ' / 资料库待验证'));
   if (ytmusicDeviceLogin.busy) return '正在向 Google 申请登录码…';
   if (ytmusicDeviceLogin.userCode) {
     var left = Math.max(0, Math.round((ytmusicDeviceLogin.expiresAt - Date.now()) / 1000));
@@ -937,7 +937,7 @@ async function pollYtmusicDeviceLogin(generation) {
       if (ytmusicLoginStatus.libraryReady) {
         refreshUserPlaylists(true);
         loadHomeDiscover(true);
-        showToast('YouTube Music 已登录: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
+        showToast('YT Music 已登录: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
         setTimeout(function () { closeLoginModal(); }, 600);
       } else {
         updateLoginProviderUi();
@@ -1028,7 +1028,7 @@ async function submitYtmusicCookieLogin() {
   }
   ytmusicDeviceLogin.busy = true;
   if (saveBtn) { saveBtn.disabled = true; saveBtn.classList.add('busy'); }
-  if (statusEl) { statusEl.textContent = '正在校验 YouTube Music 会话…'; statusEl.className = 'preview'; }
+  if (statusEl) { statusEl.textContent = '正在校验 YT Music 会话…'; statusEl.className = 'preview'; }
   try {
     var info = await apiJson('/api/ytmusic/login/cookie', {
       method: 'POST',
@@ -1047,8 +1047,8 @@ async function submitYtmusicCookieLogin() {
     renderUserBtn();
     refreshUserPlaylists(true);
     loadHomeDiscover(true);
-    if (statusEl) { statusEl.textContent = 'YouTube Music 会话已保存'; statusEl.className = 'scan'; }
-    showToast('YouTube Music 已登录: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
+    if (statusEl) { statusEl.textContent = 'YT Music 会话已保存'; statusEl.className = 'scan'; }
+    showToast('YT Music 已登录: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
     setTimeout(function () { closeLoginModal(); }, 600);
   } catch (e) {
     if (statusEl) { statusEl.textContent = e && e.message ? e.message : 'YouTube Music Cookie 保存失败'; statusEl.className = 'fail'; }
@@ -1074,7 +1074,7 @@ async function openYtmusicBrowserLogin() {
   ytmusicDeviceLogin.busy = true;
   updateLoginProviderUi();
   if (statusEl) {
-    statusEl.textContent = '已打开 YouTube Music 登录窗口，请在窗口里用 Google 账号登录…';
+    statusEl.textContent = '已打开 YT Music 登录窗口，请在窗口里用 Google 账号登录…';
     statusEl.className = 'preview';
   }
   try {
@@ -1102,10 +1102,10 @@ async function openYtmusicBrowserLogin() {
     renderUserBtn();
     if (ytmusicLoginStatus.libraryReady) refreshUserPlaylists(true);
     updateLoginProviderUi();
-    showToast('YouTube Music 音乐库已连接: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
+    showToast('YT Music 音乐库已连接: ' + (ytmusicLoginStatus.nickname || 'Google 账号'));
     setTimeout(function () { closeLoginModal(); }, 800);
   } catch (e) {
-    var message = e && e.message ? e.message : 'YouTube Music 音乐库登录失败';
+    var message = e && e.message ? e.message : 'YT Music 音乐库登录失败';
     if (statusEl) {
       statusEl.textContent = message;
       statusEl.className = 'fail';
@@ -1141,7 +1141,7 @@ function renderYtmusicLoginUi(meta) {
     var node = document.getElementById('login-provider-' + provider);
     if (node) node.classList.toggle('active', provider === 'ytmusic');
   });
-  if (title) title.textContent = '登录 YouTube Music';
+  if (title) title.textContent = '登录 YT Music';
   if (desc) desc.innerHTML = '设备码只用于登录（可搜索、播放）。要读取 <b>音乐库歌单</b> 和使用 <b>会员 256k 音质</b>，请点「浏览器登录（读音乐库）」，用 Google 账号登录一次。';
   if (devicePanel) devicePanel.classList.toggle('show', !manualOpen);
   if (shell) {

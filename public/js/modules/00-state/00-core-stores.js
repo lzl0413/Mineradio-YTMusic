@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 // ============================================================
 //  Global State
@@ -25,7 +25,7 @@ var loginStatus = { loggedIn: false, vipType: 0, vipLevel: 'none', isVip: false,
 var qqLoginStatus = { provider: 'qq', loggedIn: false, preview: false, nickname: 'QQ 音乐', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false };
 var kugouLoginStatus = { provider: 'kugou', loggedIn: false, preview: false, nickname: '酷狗音乐', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, playbackKeyReady: false };
 var qishuiLoginStatus = { provider: 'qishui', loggedIn: false, configured: false, preview: false, nickname: '汽水音乐', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, playbackKeyReady: false, playbackMode: 'recommend-match' };
-var ytmusicLoginStatus = { provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false, cookieConfigured: false, preview: false, nickname: 'YouTube Music', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, libraryReady: false, searchReady: true, publicCatalog: true, capabilities: {} };
+var ytmusicLoginStatus = { provider: 'ytmusic', loggedIn: false, configured: false, oauthConfigured: false, cookieConfigured: false, preview: false, nickname: 'YT Music', userId: '', avatar: '', vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, libraryReady: false, searchReady: true, publicCatalog: true, capabilities: {} };
 var qqLoginAutoRefreshTimer = null;
 var qqLoginStatusLastForcedAt = 0;
 var kugouLoginAutoRefreshTimer = null;
