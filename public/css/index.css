@@ -18884,3 +18884,26 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   background: rgba(var(--fc-accent-rgb), .18);
   color: #fff
 }
+
+/* YT Music browser-cookie login: always visible in the YT login drawer */
+.ytmusic-browser-login-btn {
+  display: none;
+  align-self: flex-start;
+  margin-top: 12px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-color: rgba(255, 77, 94, .38);
+  background: rgba(255, 77, 94, .12);
+  color: #ffe3e7
+}
+
+.login-auth-drawer.ytmusic-mode .ytmusic-browser-login-btn {
+  display: inline-flex;
+  align-items: center
+}
+
+.ytmusic-browser-login-btn:hover {
+  border-color: rgba(255, 77, 94, .62);
+  background: rgba(255, 77, 94, .20);
+  color: #fff
+}

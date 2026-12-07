@@ -1,4 +1,4 @@
-﻿var loginRefreshRequestSeq = 0;
+var loginRefreshRequestSeq = 0;
 var loginWorkflowDrag = null;
 var LOGIN_WORKFLOW_CONNECTION_STORE_KEY = 'mineradio-login-workflow-connections-v1';
 var LOGIN_WORKFLOW_PROVIDERS = ['netease', 'qq', 'kugou', 'qishui', 'ytmusic'];
@@ -1187,6 +1187,11 @@ function renderYtmusicLoginUi(meta) {
     if (mark) mark.textContent = 'YT';
     if (label) label.textContent = ytmusicLoginStatus.libraryReady ? '重新登录音乐库' : '浏览器登录（读音乐库）';
     qqCard.onclick = openYtmusicBrowserLogin;
+  }
+  var browserLoginBtn = document.getElementById('ytmusic-browser-login-btn');
+  if (browserLoginBtn) {
+    browserLoginBtn.textContent = ytmusicLoginStatus.libraryReady ? '重新登录音乐库' : '浏览器登录（读音乐库）';
+    browserLoginBtn.disabled = !!ytmusicDeviceLogin.busy;
   }
   if (refreshBtn) {
     refreshBtn.disabled = !!ytmusicDeviceLogin.busy;
