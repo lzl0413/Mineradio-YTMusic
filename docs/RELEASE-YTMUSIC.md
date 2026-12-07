@@ -1,4 +1,4 @@
-# Mineradio YouTube Music 二创版 · v2.2.0-ytmusic.1
+# Mineradio YouTube Music 二创版 · v2.2.0-ytmusic.2
 
 这是 [XxHuberrr/Mineradio-paused](https://github.com/XxHuberrr/Mineradio-paused) 的非官方二创版本，
 在保留原项目 GPL-3.0 授权与署名的基础上，新增 YouTube Music 支持。
@@ -14,6 +14,10 @@
 - **搜索**
   - YouTube Music 搜索与滚动加载
   - 搜索框「音源」筛选：可只保留网易云 / QQ / 酷狗 / 汽水 / YouTube Music
+- **首页发现**
+  - 音乐发现 / 平台推荐默认打开 YouTube Music
+  - 读取 YouTube Music 首页实时推荐 Feed，支持手动刷新
+  - 「为你挑选」会混入 YT 实时歌曲
 - **歌词**
   - 回退链：QQ 音乐 LRC → 网易云 LRC → YouTube Music 文本
   - 修复秒/毫秒单位导致的歌词时间轴全部为 `00:00` 的问题
@@ -62,5 +66,5 @@ npm start
 ## 校验
 
 ```text
-SHA256: A40C1B2B4B8FB911B2BB5B3B71D3FBEEB7B723887AE0221BD88579E8C188A7CA
+SHA256: 57870F511CBE781657307870C91AA74EB7B8E1EB57F6A6AE932046B882E81B08
 ```
