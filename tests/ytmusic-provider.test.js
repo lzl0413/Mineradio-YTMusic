@@ -167,7 +167,7 @@ test('YouTube Music lyrics fall back to timed QQ/NetEase LRC', () => {
 
   const lyricSource = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '06-lyrics', '00-lyrics-fetch-parse.js'), 'utf8');
   assert.match(lyricSource, /name=' \+ encodeURIComponent\(song\.name/);
-  assert.match(lyricSource, /'lyrics-v4'/);
+  assert.match(lyricSource, /'lyrics-v5'/);
 });
 
 test('YouTube Music exposes a live home feed for discovery', () => {

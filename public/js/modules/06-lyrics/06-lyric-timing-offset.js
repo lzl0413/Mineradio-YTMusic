@@ -6,7 +6,7 @@ var lyricTimingPopoverCloseTimer = null;
 function normalizeLyricTimingOffsetSeconds(value) {
   var raw = Number(value);
   if (!isFinite(raw)) raw = 0;
-  return Math.round(clampRange(raw, -5, 5) * 10) / 10;
+  return Math.round(clampRange(raw, -30, 30) * 10) / 10;
 }
 
 function lyricTimingOffsetEntryValue(entry) {
