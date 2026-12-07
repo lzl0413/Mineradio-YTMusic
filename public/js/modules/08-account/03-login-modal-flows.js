@@ -1185,12 +1185,12 @@ function renderYtmusicLoginUi(meta) {
     var mark = qqCard.querySelector('b');
     var label = qqCard.querySelector('span');
     if (mark) mark.textContent = 'YT';
-    if (label) label.textContent = ytmusicLoginStatus.libraryReady ? '重新登录音乐库' : '浏览器登录（读音乐库）';
+    if (label) label.textContent = '浏览器登录（读音乐库）';
     qqCard.onclick = openYtmusicBrowserLogin;
   }
   var browserLoginBtn = document.getElementById('ytmusic-browser-login-btn');
   if (browserLoginBtn) {
-    browserLoginBtn.textContent = ytmusicLoginStatus.libraryReady ? '重新登录音乐库' : '浏览器登录（读音乐库）';
+    browserLoginBtn.textContent = '浏览器登录（读音乐库）';
     browserLoginBtn.disabled = !!ytmusicDeviceLogin.busy;
   }
   if (refreshBtn) {
