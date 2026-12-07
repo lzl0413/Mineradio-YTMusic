@@ -1,6 +1,6 @@
 # YouTube Music 接入说明（Mineradio 增强版）
 
-> 本目录记录在 Mineradio 2.2.0 源码上新增 **YouTube Music** 平台接入的实现与使用方式。
+> 本目录记录在 Mineradio 2.2.1 源码上新增 **YouTube Music** 平台接入的实现与使用方式。
 > 该增强版是个人二创，不属于 Mineradio 官方发行版；原项目采用 GPL-3.0。
 
 ---
@@ -54,7 +54,7 @@ npm run build:win       # 生成 NSIS 安装包
 `dist/` 已被 `.gitignore` 忽略，不需要提交。运行源码需要 Node.js 20+（`youtubei.js` 为 ESM，
 主进程通过动态 `import()` 加载）。
 
-安装包 `dist/Mineradio-2.2.0-Setup.exe` 默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`
+安装包 `dist/Mineradio-2.2.1-Setup.exe` 默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`
 （如果存在可用的 D–Z 盘则优先 `D:\Mineradio`），不会再写 `C:\Mineradio` 根目录。
 
 ---
@@ -107,9 +107,7 @@ Cookie 保存在 `.ytmusic-cookie`。
 ## 4. 使用
 
 - **搜索**：在搜索框直接搜索（默认 All 会混排各平台），或点搜索标签栏的 **YT** 只看 YouTube Music。
-- **音源筛选**：搜索框右侧的 **音源** 小按钮可以勾选/取消平台（网易云、QQ、酷狗、汽水、YouTube Music），只影响 All 混合搜索；选择会保存在本地。按钮直接在搜索框内，简易模式下也始终可见。
-
-![搜索音源筛选](./assets/ytmusic/search-filter-location.png)
+- **平台标签**：保留 Mineradio 原始搜索标签（All / 网易云 / QQ / 酷狗 / 汽水 / YT / Podcast）。
 - **歌单**：登录后，右侧歌单栏会出现「YouTube Music 歌单」分组；「我喜欢的音乐」是内置虚拟歌单。
 - **首页音乐发现 / 平台推荐**：默认打开 YouTube Music，读取首页实时推荐 Feed；也可以切回网易云、汽水、QQ、酷狗。
 - **首页「为你挑选」**：登录 YouTube Music 后会混入 YT 首页实时歌曲，定时刷新。

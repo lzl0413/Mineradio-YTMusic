@@ -72,23 +72,18 @@ Mineradio 是一款 Windows 桌面沉浸式音乐播放器，把搜索播放、�
 
 ## 立即下载 Windows 安装包
 
-> 本次下载入口已更换，请使用下面的新网盘链接，并更新旧收藏。通过公告中的网盘入口下载，可以继续使用现有版本；项目目前处于长期停更状态。
+> 本仓库是个人二创版，安装包与源码统一从本仓库的 GitHub Release 获取。
 
 | 下载入口 | 推荐人群 | 链接 |
 | --- | --- | --- |
-| 夸克盘 | 夸克用户 | [下载 Mineradio 2.2.0](https://pan.quark.cn/s/4b124d3e81d3) |
-| 百度云 | 百度网盘用户（提取码 `SJHP`） | [下载 Mineradio 2.2.0](https://pan.baidu.com/s/17CwpHUza67w_Grgc3s5nOw?pwd=SJHP) |
-| GitHub Release | 版本说明与源码 | [查看 Mineradio 2.2.0](https://github.com/XxHuberrr/Mineradio/releases/tag/v2.2.0) |
+| GitHub Release | 所有 Windows 用户 | [下载 Mineradio 2.2.1](https://github.com/lzl0413/Mineradio-YTMusic/releases/tag/v2.2.1) |
+| 源码 | 开发者 | [github.com/lzl0413/Mineradio-YTMusic](https://github.com/lzl0413/Mineradio-YTMusic) |
 
-本页、发布公告和软件更新入口使用相同的两条新链接。旧分享地址不再作为本次版本的下载入口。
-
-安装时只需要下载并运行 `Mineradio-2.2.0-Setup.exe`。不要把 `.blockmap`、`latest.yml` 或 `win-unpacked` 当成正式安装包。
-
-2.1.0 用户如果未看到更新提醒，请从托盘彻底退出后重新打开软件，切回普通窗口，等待约 30 秒后查看右上角更新箭头。旧版不会自动弹出公告；也可以直接使用上面的新网盘链接下载安装包。
+安装时只需要下载并运行 `Mineradio-2.2.1-Setup.exe`。不要把 `.blockmap`、`latest.yml` 或 `win-unpacked` 当成正式安装包。
 
 ## 下载或安装被拦截怎么办
 
-小众 Electron 桌面软件、未签名安装包有时会被浏览器、Windows Defender 或 SmartScreen 提示风险。请先确认安装包来自本次公告的下载入口，文件名是 `Mineradio-2.2.0-Setup.exe`。
+小众 Electron 桌面软件、未签名安装包有时会被浏览器、Windows Defender 或 SmartScreen 提示风险。请先确认安装包来自本仓库 Release，文件名是 `Mineradio-2.2.1-Setup.exe`。
 
 1. 浏览器下载栏提示风险时，打开下载列表，点这条下载右侧的 `...` 三个点，选择 `保留` / `仍要保留` / `显示更多` 后继续保留。
 2. Windows SmartScreen 弹出蓝色拦截窗口时，点 `更多信息`，再点 `仍要运行`。
@@ -102,15 +97,15 @@ Mineradio 是一款 Windows 桌面沉浸式音乐播放器，把搜索播放、�
 
 ![Mineradio 作者支持渠道](./docs/assets/support/mineradio-author-support-poster.png)
 
-Mineradio 2.2 是历史稳定版本，修复了音乐接口的登录与播放问题，改善歌单加载和网络异常恢复，并加入更多手势操作与粒子预设。
+Mineradio 2.2.1 是二创稳定版，在 2.2.0 基础上加入 YouTube Music 接入、Stage Radio 视觉模式、歌词版本匹配和实际音质徽章。
 
 ## 当前版本
 
-当前版本：`2.2.0`
+当前版本：`2.2.1`
 
-状态：Mineradio 2.2.0 历史正式版；项目目前长期停更。
+状态：二创稳定版，包含 YouTube Music + Stage Radio。
 
-> 安全提示：`v1.0.10` 及更早旧安装包不再建议继续安装或传播。请使用本次公告提供的 `Mineradio-2.2.0-Setup.exe`。
+> 安全提示：`v1.0.10` 及更早旧安装包不再建议继续安装或传播。请使用本仓库 Release 提供的 `Mineradio-2.2.1-Setup.exe`。
 
 ## 核心特性
 
@@ -125,17 +120,19 @@ Mineradio 2.2 是历史稳定版本，修复了音乐接口的登录与播放问
 - 右键唤起 3D 歌单架，支持歌单队列浏览
 - 网易云音乐账号、搜索、歌单、播客等体验接入
 - QQ 音乐搜索、登录态与音源补充接入
-- YouTube Music（Google 账号）登录、搜索、资料库歌单、播放与歌词接入（二创增强）
+- YouTube Music（Google 账号）登录、搜索、资料库歌单、播放、歌词、会员 256K 与首页实时推荐
+- Stage Radio 视觉模式与 UI 自动隐藏
+- 实际播放音质徽章（256K / 160K / 128K）
 - GitHub Releases 更新检测与下载入口
 - 首次启动内置「默认测试」视觉用户存档，软件内默认视觉参数与该存档一致
 
 ## 使用说明
 
-Windows 用户可以从本次发布公告列出的新网盘入口下载安装包。
+Windows 用户可以从本仓库的 GitHub Release 下载安装包。
 
-正式分发以 `Mineradio-2.2.0-Setup.exe` 为准，不建议直接使用 `win-unpacked` 目录。安装包会创建桌面快捷方式。
+正式分发以 `Mineradio-2.2.1-Setup.exe` 为准，不建议直接使用 `win-unpacked` 目录。安装包会创建桌面快捷方式。
 
-已经安装过旧版本的用户可直接运行 `Mineradio-2.2.0-Setup.exe` 完成更新。软件内更新入口只会打开浏览器下载页，不会在客户端内下载或应用补丁。
+已经安装过旧版本的用户可直接运行 `Mineradio-2.2.1-Setup.exe` 完成更新。软件内更新入口只会打开浏览器下载页，不会在客户端内下载或应用补丁。
 
 ## 开发运行
 
@@ -151,7 +148,7 @@ npm run build:win
 
 ## YouTube Music 接入（个人二创）
 
-本仓库在 Mineradio 2.2.0 基础上增加了 YouTube Music 平台：
+本仓库在 Mineradio 2.2.1 基础上增加了 YouTube Music 平台：
 
 - 使用 Google 账号 **OAuth 设备码**登录（<https://www.google.com/device>），用于账号识别、搜索和播放；
 - 通过 **浏览器登录** 或 Cookie 导入保存 `music.youtube.com` 会话，读取资料库歌单并使用会员 256k 音质；
@@ -161,7 +158,7 @@ npm run build:win
 完整说明、限制与排查见 [docs/YT-MUSIC.md](./docs/YT-MUSIC.md)。
 
 > 注意：设备码登录只能搜索/播放，读音乐库和会员音质需要「浏览器登录（读音乐库）」或 Cookie；
-> YouTube 对部分出口 IP 会触发 bot 校验，取流可能只放行前约 50 秒。红心/收藏/评论写回暂未实现。
+> YouTube 对部分出口 IP 会触发 bot 校验，已加入 VISIONOS 与音频尾部校验改善，但个别网络仍可能受限。红心/收藏/评论写回暂未实现。
 
 ## 更新机制
 

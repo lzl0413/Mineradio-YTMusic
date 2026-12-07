@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.2.1
+
+- 新增 YouTube Music 接入：Google 设备码登录、系统浏览器 Cookie 登录。
+- 读取 YouTube Music 资料库歌单、喜欢的音乐，并支持会员 256k 音质。
+- 首页「音乐发现」支持 YouTube Music 实时推荐；「平台推荐」保留网易云/汽水/QQ/酷狗，YT 平台推荐标记为未完成。
+- 自动识别 YouTube Music Premium，右上角显示 `YT` 与 `VIP`。
+- 搜索恢复原始平台标签，并新增实际音质徽章（256K/160K/128K）。
+- 歌词回退链：QQ → 网易云 → LRCLIB → YouTube Music；按第一句歌词反查、按版本时长匹配，过滤制作人行并避免中文歌匹配英文版本。
+- 修复歌词时间轴秒/毫秒单位错误、旧缓存不刷新问题。
+- 合并 Stage Radio 视觉模式、UI 自动隐藏、VISIONOS 取流与尾部 Range 校验。
+- 修复 Stage Radio 开启时弹窗被遮挡、Esc 先关闭 SR 的问题。
+- 安装器默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`。
+
 ## v2.2.0
 
 - 本次下载入口已更换，请使用公告中的新网盘链接，并更新旧收藏。
