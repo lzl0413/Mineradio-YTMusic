@@ -562,3 +562,8 @@ body.sr-open.empty-home-active #search-area {
   opacity: 1 !important;
   pointer-events: auto !important;
 }
+
+/* Dialogs opened while Stage Radio is active must sit above the SR stage. */
+body.sr-open .modal-mask {
+  z-index: 2000 !important
+}

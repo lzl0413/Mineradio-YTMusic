@@ -4858,6 +4858,19 @@ function rankNeteaseLyricCandidate(song, name, artist, durationMs) {
   }
   return score;
 }
+function hasCjkText(value) {
+  return /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(String(value || ''));
+}
+function lyricLanguageMatchesRequest(name, artist, text) {
+  const requestText = String(name || '') + ' ' + String(artist || '');
+  if (!hasCjkText(requestText)) return true;
+  const lines = String(text || '').split(/\r?\n/)
+    .map((line) => line.replace(/^\s*\[[^\]]*\]\s*/, '').trim())
+    .filter(Boolean);
+  if (!lines.length) return false;
+  const cjkLines = lines.filter(hasCjkText).length;
+  return cjkLines >= 2 && cjkLines / lines.length >= 0.12;
+}
 function lyricFallbackLooksUsable(text) {
   const lines = String(text || '').split(/\r?\n/)
     .map((line) => line.replace(/^\s*\[[^\]]*\]/, '').trim())
@@ -5091,7 +5104,7 @@ async function fetchLrclibLyricForYtmusic(name, artist, durationMs) {
     } finally {
       clearTimeout(timer);
     }
-    const synced = (Array.isArray(list) ? list : []).filter((item) => item && item.syncedLyrics && !item.instrumental);
+    const synced = (Array.isArray(list) ? list : []).filter((item) => item && item.syncedLyrics && !item.instrumental && lyricLanguageMatchesRequest(title, artist, item.syncedLyrics));
     synced.sort((a, b) => {
       const da = durationSec ? Math.abs((Number(a.duration) || 0) - durationSec) : 0;
       const db = durationSec ? Math.abs((Number(b.duration) || 0) - durationSec) : 0;
@@ -6212,21 +6225,42 @@ const server = http.createServer(async (req, res) => {
       let result = await handleYtmusicLyric(id, duration);
       const lyricLine = extractFirstLyricLine(result.raw || result.lyric);
       if (name || lyricLine) {
+        const usableFallback = (candidate) => {
+          const lyric = candidate ? sanitizeLyricForDisplay(candidate.lyric) : '';
+          return !!(lyric && lyricLanguageMatchesRequest(name, artist, lyric));
+        };
+        let fallback = null;
+        let fallbackSource = '';
         const qqFallback = name ? await fetchQQLyricForYtmusic(name, artist, duration).catch((err) => {
           console.warn('[YtmusicQQFallback]', err && err.message);
           return null;
         }) : null;
-        const neteaseFallback = qqFallback ? null : await fetchNeteaseLyricForYtmusic(name, artist, lyricLine, duration).catch((err) => {
-          console.warn('[YtmusicLyricFallback]', err && err.message);
-          return null;
-        });
-        const lrclibFallback = (qqFallback || neteaseFallback) ? null : await fetchLrclibLyricForYtmusic(name, artist, duration).catch(() => null);
-        const fallback = qqFallback || neteaseFallback || lrclibFallback;
-        if (fallback && fallback.lyric) {
+        if (usableFallback(qqFallback)) {
+          fallback = qqFallback;
+          fallbackSource = 'qq-fallback';
+        }
+        if (!fallback) {
+          const neteaseFallback = await fetchNeteaseLyricForYtmusic(name, artist, lyricLine, duration).catch((err) => {
+            console.warn('[YtmusicLyricFallback]', err && err.message);
+            return null;
+          });
+          if (usableFallback(neteaseFallback)) {
+            fallback = neteaseFallback;
+            fallbackSource = 'netease-fallback';
+          }
+        }
+        if (!fallback) {
+          const lrclibFallback = await fetchLrclibLyricForYtmusic(name, artist, duration).catch(() => null);
+          if (usableFallback(lrclibFallback)) {
+            fallback = lrclibFallback;
+            fallbackSource = 'lrclib-fallback';
+          }
+        }
+        if (fallback) {
           result = Object.assign({}, result, {
             lyric: sanitizeLyricForDisplay(fallback.lyric),
             trans: sanitizeLyricForDisplay(fallback.trans || ''),
-            source: qqFallback ? 'qq-fallback' : (neteaseFallback ? 'netease-fallback' : 'lrclib-fallback'),
+            source: fallbackSource,
             timed: true,
             matched: fallback.matched,
           });

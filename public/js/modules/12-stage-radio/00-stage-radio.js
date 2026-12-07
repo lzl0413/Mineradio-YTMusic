@@ -894,6 +894,9 @@ function toggleStageRadio() {
 
 document.addEventListener('keydown', function (e) {
   if (!stageRadio.open || e.key !== 'Escape') return;
+  // Let an open modal/dialog consume Escape first; closing SR here would make
+  // the dialog appear only after the visual stage is gone.
+  if (document.querySelector('.modal-mask.show')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   closeStageRadio();
