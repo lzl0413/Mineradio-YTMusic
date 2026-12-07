@@ -162,7 +162,8 @@ test('YouTube Music lyrics fall back to timed QQ/NetEase LRC', () => {
   const serverSource = fs.readFileSync(path.join(appRoot, 'server.js'), 'utf8');
   assert.match(serverSource, /async function fetchQQLyricForYtmusic/);
   assert.match(serverSource, /async function fetchNeteaseLyricForYtmusic/);
-  assert.match(serverSource, /source: qqFallback \? 'qq-fallback' : 'netease-fallback'/);
+  assert.match(serverSource, /source: qqFallback \? 'qq-fallback' : \(neteaseFallback \? 'netease-fallback' : 'lrclib-fallback'\)/);
+  assert.match(serverSource, /async function fetchLrclibLyricForYtmusic\(/);
   assert.match(serverSource, /function lyricFallbackLooksUsable/);
 
   const lyricSource = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '06-lyrics', '00-lyrics-fetch-parse.js'), 'utf8');

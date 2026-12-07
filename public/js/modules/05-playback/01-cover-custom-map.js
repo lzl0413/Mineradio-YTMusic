@@ -41,6 +41,14 @@ function coverProxySrc(url, cacheBust) {
 function coverUrlWithSize(url, size) {
   if (!url || isInlineCoverSrc(url) || !/^https?:\/\//i.test(url)) return url || '';
   if (!size) return url;
+  // YouTube Music / Google 封面：尺寸写在网址里（=w120-h120 或 =s120），直接改成想要的大小
+  if (/^https?:\/\/[^/]*(googleusercontent\.com|ggpht\.com)\//i.test(url)) {
+    var px = Math.max(60, Math.min(2048, Math.round(size)));
+    if (/=w\d+-h\d+/i.test(url)) return url.replace(/=w\d+-h\d+/i, '=w' + px + '-h' + px);
+    if (/=s\d+/i.test(url)) return url.replace(/=s\d+/i, '=s' + px);
+    if (url.indexOf('=') < 0) return url + '=w' + px + '-h' + px;
+    return url;
+  }
   var param = 'param=' + size + 'y' + size;
   if (/[?&]param=\d+y\d+/i.test(url)) return url.replace(/([?&])param=\d+y\d+/i, '$1' + param);
   return url + (url.indexOf('?') >= 0 ? '&' : '?') + param;

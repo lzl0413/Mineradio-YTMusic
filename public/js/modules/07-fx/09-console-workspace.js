@@ -23,7 +23,7 @@ var FX_CONSOLE_LAYOUT = [
     key: 'home',
     groups: [
       { key: 'presets', title: '视觉预设', hint: '先选整体风格，再进入细节调整', open: true, items: [
-        fxConsoleItem('preset-grid', '视觉预设', '风格 场景 Emily 安魂 音域 星河 唱片 星球 滚筒 虚空 月蚀圣环 雨幕霓虹 折光蝶群 深海绽放 Eclipse Halo Neon Drizzle Prism Flock Abyssal Bloom')
+        fxConsoleItem('preset-grid', '视觉预设', '风格 场景 Emily 安魂 音域 星河 唱片 星球 滚筒 虚空 月蚀圣环 雨幕霓虹 折光蝶群 深海绽放 Eclipse Halo Neon Drizzle Prism Flock Abyssal Bloom Stage Radio SR 电影 歌词页')
       ] },
       { key: 'archives', title: '用户存档', hint: '保存、应用和分享整套视觉参数', items: [
         fxConsoleItem('user-archive-grid', '用户存档', '方案 快照 预设码 应用 回退')
@@ -111,6 +111,10 @@ var FX_CONSOLE_LAYOUT = [
         fxConsoleItem('t-lyricCameraLock', '歌词镜头绑定', '跟随镜头 锁定'),
         fxConsoleItem('t-lyricPauseHold', '暂停保留歌词', '暂停不隐藏')
       ] },
+      { key: 'stage-radio', title: 'Stage Radio 歌词', hint: 'Stage Radio 预设的歌词跳动和切歌片名卡', items: [
+        fxConsoleItem('t-srLyricBeat', '歌词跳动', 'Stage Radio SR 歌词 跳动 鼓点', false),
+        fxConsoleItem('t-srTitle', '切歌片名卡', 'Stage Radio SR 字幕卡 片名 切歌', false)
+      ] },
       { key: 'desktop', title: '桌面歌词', hint: '桌面层开关、位置、透明度和帧数', items: [
         fxConsoleItem('t-desktopLyrics', '桌面歌词', '全屏置顶歌词'),
         fxConsoleItem('t-desktopLyricsClickThrough', '桌面歌词锁定', '鼠标穿透 防误触'),
@@ -132,6 +136,14 @@ var FX_CONSOLE_LAYOUT = [
         fxConsoleItem('fx-coverres', '封面清晰度', '粒子数量 分辨率'),
         fxConsoleItem('fx-cineshake', '电影镜头', '镜头晃动 强度'),
         fxConsoleItem('t-cinema', '电影镜头开关', '动态镜头')
+      ] },
+      { key: 'stage-radio', title: 'Stage Radio 鼓点', hint: 'Stage Radio 预设的鼓点律动、水波纹、氛围光和镜头', items: [
+        fxConsoleItem('t-srBeat', '鼓点律动', 'Stage Radio SR 鼓点 节拍 律动 低音', false),
+        fxConsoleItem('t-srWave', '鼓点水波纹', 'Stage Radio SR 水波纹 波纹 涟漪 鼓点', false),
+        fxConsoleItem('t-srBloom', '鼓点氛围光', 'Stage Radio SR 氛围光 闪光 鼓点', false),
+        fxConsoleItem('t-srCamera', '镜头推近', 'Stage Radio SR 镜头 推近 缩放', false),
+        fxConsoleItem('sr-wave-strength', '水波纹强度', 'Stage Radio SR 水波纹 强度 大小', false),
+        fxConsoleItem('sr-kick-sensitivity', '鼓点灵敏度', 'Stage Radio SR 鼓点 灵敏度 门槛', false)
       ] },
       { key: 'particles', title: '粒子与光影', hint: '粒子尺寸、运动、扭曲和溢光', items: [
         fxConsoleItem('t-float', '浮空粒子层', '漂浮粒子'),

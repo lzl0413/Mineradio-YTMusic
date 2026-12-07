@@ -5065,6 +5065,52 @@ async function fetchNeteaseLyricForYtmusic(name, artist, lyricLine, durationMs) 
   ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value: null });
   return null;
 }
+// LRCLIB (lrclib.net): free public database of time-synced LRC lyrics.
+// Used when QQ / NetEase have no match, so lyrics still appear line by line
+// instead of YouTube Music's untimed text block.
+async function fetchLrclibLyricForYtmusic(name, artist, durationMs) {
+  const title = String(name || '').trim();
+  if (!title) return null;
+  const cacheKey = 'lrclib|' + (title + '|' + String(artist || '')).toLowerCase();
+  const cached = ytmusicLyricFallbackCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < YTMUSIC_LYRIC_FALLBACK_TTL_MS) return cached.value;
+  const durationSec = durationMs > 0 ? Math.round(durationMs / 1000) : 0;
+  const query = new URLSearchParams({ track_name: title });
+  if (artist) query.set('artist_name', String(artist).trim());
+  let value = null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    let list = [];
+    try {
+      const response = await fetch('https://lrclib.net/api/search?' + query.toString(), {
+        headers: { 'user-agent': 'Mineradio-YTMusic (personal desktop player)' },
+        signal: controller.signal,
+      });
+      if (response.ok) list = await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+    const synced = (Array.isArray(list) ? list : []).filter((item) => item && item.syncedLyrics && !item.instrumental);
+    synced.sort((a, b) => {
+      const da = durationSec ? Math.abs((Number(a.duration) || 0) - durationSec) : 0;
+      const db = durationSec ? Math.abs((Number(b.duration) || 0) - durationSec) : 0;
+      return da - db;
+    });
+    const best = synced[0];
+    if (best && (!durationSec || Math.abs((Number(best.duration) || 0) - durationSec) <= 8) && lyricFallbackLooksUsable(best.syncedLyrics)) {
+      value = {
+        lyric: String(best.syncedLyrics),
+        trans: '',
+        matched: { id: String(best.id || ''), name: best.trackName || '', artist: best.artistName || '' },
+      };
+    }
+  } catch (err) {
+    console.warn('[YtmusicLrclibFallback]', err && err.message);
+  }
+  ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value });
+  return value;
+}
 
 // ====================================================================
 //  HTTP Server
@@ -6174,12 +6220,13 @@ const server = http.createServer(async (req, res) => {
           console.warn('[YtmusicLyricFallback]', err && err.message);
           return null;
         });
-        const fallback = qqFallback || neteaseFallback;
+        const lrclibFallback = (qqFallback || neteaseFallback) ? null : await fetchLrclibLyricForYtmusic(name, artist, duration).catch(() => null);
+        const fallback = qqFallback || neteaseFallback || lrclibFallback;
         if (fallback && fallback.lyric) {
           result = Object.assign({}, result, {
             lyric: sanitizeLyricForDisplay(fallback.lyric),
             trans: sanitizeLyricForDisplay(fallback.trans || ''),
-            source: qqFallback ? 'qq-fallback' : 'netease-fallback',
+            source: qqFallback ? 'qq-fallback' : (neteaseFallback ? 'netease-fallback' : 'lrclib-fallback'),
             timed: true,
             matched: fallback.matched,
           });
