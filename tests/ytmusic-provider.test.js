@@ -167,7 +167,7 @@ test('YouTube Music lyrics fall back to timed QQ/NetEase LRC', () => {
 
   const lyricSource = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '06-lyrics', '00-lyrics-fetch-parse.js'), 'utf8');
   assert.match(lyricSource, /name=' \+ encodeURIComponent\(song\.name/);
-  assert.match(lyricSource, /'lyrics-v3'/);
+  assert.match(lyricSource, /'lyrics-v4'/);
 });
 
 test('YouTube Music exposes a live home feed for discovery', () => {
@@ -181,7 +181,7 @@ test('YouTube Music exposes a live home feed for discovery', () => {
   const dashboard = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '05-playback', '03a-home-dashboard.js'), 'utf8');
   assert.match(dashboard, /ytmusic: 'YouTube Music'/);
   assert.match(dashboard, /endpoint: '\/api\/ytmusic\/home\?limit=18'/);
-  assert.match(dashboard, /source: 'ytmusic'/);
+  assert.match(dashboard, /openHomePlatformRecommendations\('ytmusic', 'discover'\)/);
   const html = fs.readFileSync(path.join(appRoot, 'public', 'index.html'), 'utf8');
   assert.match(html, /data-home-recommend-source="ytmusic" aria-selected="true"/);
 });

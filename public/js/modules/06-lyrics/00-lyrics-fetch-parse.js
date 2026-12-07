@@ -47,7 +47,7 @@ function persistentLyricCacheKey(song) {
   var provider = typeof songProviderKey === 'function' ? songProviderKey(song) : (song.source || song.provider || 'netease');
   var id = song.id || song.mid || song.songmid || song.hash || '';
   var artist = song.artist || song.singer || song.artists || '';
-  return ['lyrics-v3', provider, id, song.name || song.title || '', artist].join('|');
+  return ['lyrics-v4', provider, id, song.name || song.title || '', artist].join('|');
 }
 
 function readPersistentLyricCache(song) {

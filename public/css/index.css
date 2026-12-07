@@ -18855,3 +18855,32 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   border-color: rgba(255, 77, 94, .38);
   background: rgba(255, 77, 94, .14)
 }
+
+/* Platform recommendation: WIP badge and empty-state login action */
+.home-platform-recommend-tabs button .home-platform-recommend-wip {
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 190, 120, .14);
+  color: rgba(255, 210, 160, .85);
+  font-size: 8.5px;
+  font-weight: 650;
+  letter-spacing: .2px
+}
+
+.home-platform-recommend-empty .home-platform-recommend-login {
+  margin-top: 10px;
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--fc-accent-rgb), .32);
+  background: rgba(var(--fc-accent-rgb), .10);
+  color: rgba(255, 255, 255, .82);
+  font: 650 11px inherit;
+  cursor: pointer
+}
+
+.home-platform-recommend-empty .home-platform-recommend-login:hover {
+  background: rgba(var(--fc-accent-rgb), .18);
+  color: #fff
+}

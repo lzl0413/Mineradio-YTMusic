@@ -1,4 +1,4 @@
-﻿// ====================================================================
+// ====================================================================
 //  粒子音乐可视化播放器 — Server v2
 //  - 网易云搜索 / 歌曲URL / 封面/音频代理
 //  - 扫码登录 (login_qr_*) + cookie 持久化 (./.cookie)
@@ -4897,13 +4897,109 @@ async function fetchQQLyricForYtmusic(name, artist) {
   ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value: null });
   return null;
 }
-async function fetchNeteaseLyricForYtmusic(name, artist) {
-  const title = String(name || '').trim();
-  if (!title) return null;
-  const cacheKey = (title + '|' + String(artist || '')).toLowerCase();
+function normalizeLyricMatchLine(value) {
+  return String(value == null ? '' : value)
+    .toLowerCase()
+    .normalize('NFKC')
+    .replace(/[\s\-_/·,，。.!！?？'"“”‘’()（）\[\]【】]/g, '');
+}
+function isLyricCreditText(text) {
+  return /^(作词|作曲|编曲|制作人|监制|出品|发行|录音|混音|母带|吉他|贝斯|鼓|和声|弦乐|词|曲|演唱|原唱|翻唱|策划|统筹|lyrics?|composer|arranger|producer|written by|mixed by|mastered by)\s*[:：]/i.test(String(text || '').trim());
+}
+function extractFirstLyricLine(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  for (let line of lines) {
+    line = line.replace(/^\s*\[[^\]]*\]\s*/, '').trim();
+    if (!line || line.length < 4 || isLyricCreditText(line)) continue;
+    if (/^(lyrics?|composer|arranger|producer|written by)\b/i.test(line)) continue;
+    return line;
+  }
+  return '';
+}
+function sanitizeLyricForDisplay(text) {
+  const out = [];
+  let kept = 0;
+  String(text || '').split(/\r?\n/).forEach((line) => {
+    const match = /^\[([^\]]+)\](.*)$/.exec(line.trim());
+    if (!match) return;
+    const tag = match[1].trim();
+    const body = match[2].trim();
+    if (/^(ti|ar|al|by|offset|length|re|ve)\s*:/i.test(tag)) return;
+    if (!body || isLyricCreditText(body)) return;
+    if (kept < 2 && / - /.test(body) && body.length < 80 && !/[，。！？]/.test(body)) return;
+    out.push('[' + tag + ']' + body);
+    kept += 1;
+  });
+  return out.join('\n');
+}
+function lyricLineSimilarity(line, text) {
+  const needle = normalizeLyricMatchLine(line);
+  const haystack = normalizeLyricMatchLine(text);
+  if (!needle || !haystack) return 0;
+  if (haystack.includes(needle)) return 1;
+  const chars = Array.from(needle);
+  let hits = 0;
+  chars.forEach((ch) => { if (haystack.includes(ch)) hits += 1; });
+  return chars.length ? hits / chars.length : 0;
+}
+async function fetchNeteaseLyricByLine(line, name, artist) {
+  const rawLine = String(line || '').trim();
+  const normalizedLine = normalizeLyricMatchLine(rawLine);
+  if (normalizedLine.length < 4) return null;
+  const cacheKey = 'line|' + normalizedLine;
   const cached = ytmusicLyricFallbackCache.get(cacheKey);
   if (cached && Date.now() - cached.at < YTMUSIC_LYRIC_FALLBACK_TTL_MS) return cached.value;
-  const queries = [String(artist || '').trim() ? title + ' ' + String(artist).trim() : '', title].filter(Boolean);
+  let songs = [];
+  try {
+    const response = await search({ keywords: rawLine, type: 1006, limit: 10 });
+    const result = response && response.body && response.body.result;
+    songs = Array.isArray(result && result.songs) ? result.songs : [];
+  } catch (err) {
+    console.warn('[YtmusicLyricLineSearch] search failed:', err && err.message);
+  }
+  const needle = normalizedLine;
+  for (const song of songs.slice(0, 6)) {
+    if (!song || !song.id) continue;
+    try {
+      const response = await lyric({ id: song.id });
+      const body = response && response.body || {};
+      const lrc = sanitizeLyricForDisplay(String(body.lrc && body.lrc.lyric || ''));
+      const candidateFirstLine = extractFirstLyricLine(lrc);
+      if (!lrc || !candidateFirstLine || lyricLineSimilarity(rawLine, candidateFirstLine) < 0.55) continue;
+      const value = {
+        lyric: lrc,
+        trans: sanitizeLyricForDisplay(String(body.tlyric && body.tlyric.lyric || '')),
+        matched: {
+          id: String(song.id),
+          name: song.name || '',
+          artist: (song.artists || []).map((a) => a && a.name).filter(Boolean).join(' / '),
+          score: scoreNeteaseLyricCandidate(song, name || song.name, artist || ''),
+          source: 'lyric-line',
+        },
+      };
+      ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value });
+      return value;
+    } catch (err) {
+      console.warn('[YtmusicLyricLineSearch] lyric failed:', song.id, err && err.message);
+    }
+  }
+  ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value: null });
+  return null;
+}
+async function fetchNeteaseLyricForYtmusic(name, artist, lyricLine) {
+  const title = String(name || '').trim();
+  if (!title && !lyricLine) return null;
+  const cacheKey = (title + '|' + String(artist || '') + '|' + normalizeLyricMatchLine(lyricLine || '')).toLowerCase();
+  const cached = ytmusicLyricFallbackCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < YTMUSIC_LYRIC_FALLBACK_TTL_MS) return cached.value;
+  const lineMatch = await fetchNeteaseLyricByLine(lyricLine, title, artist);
+  if (lineMatch) {
+    ytmusicLyricFallbackCache.set(cacheKey, { at: Date.now(), value: lineMatch });
+    return lineMatch;
+  }
+  const queries = title
+    ? [String(artist || '').trim() ? title + ' ' + String(artist).trim() : '', title].filter(Boolean)
+    : [];
   const candidates = [];
   const seen = new Set();
   for (const keywords of queries) {
@@ -4926,11 +5022,11 @@ async function fetchNeteaseLyricForYtmusic(name, artist) {
     try {
       const response = await lyric({ id: candidate.id });
       const body = response && response.body || {};
-      const lrc = String(body.lrc && body.lrc.lyric || '');
-      if (!lrc.trim()) continue;
+      const lrc = sanitizeLyricForDisplay(String(body.lrc && body.lrc.lyric || ''));
+      if (!lyricFallbackLooksUsable(lrc)) continue;
       const value = {
         lyric: lrc,
-        trans: String(body.tlyric && body.tlyric.lyric || ''),
+        trans: sanitizeLyricForDisplay(String(body.tlyric && body.tlyric.lyric || '')),
         matched: {
           id: String(candidate.id),
           name: candidate.name || '',
@@ -6046,19 +6142,21 @@ const server = http.createServer(async (req, res) => {
       const name = url.searchParams.get('name') || '';
       const artist = url.searchParams.get('artist') || '';
       let result = await handleYtmusicLyric(id, duration);
-      if (name) {
-        const qqFallback = await fetchQQLyricForYtmusic(name, artist).catch((err) => {
+      const lyricLine = extractFirstLyricLine(result.raw || result.lyric);
+      if (name || lyricLine) {
+        const qqFallback = name ? await fetchQQLyricForYtmusic(name, artist).catch((err) => {
           console.warn('[YtmusicQQFallback]', err && err.message);
           return null;
-        });
-        const fallback = qqFallback || await fetchNeteaseLyricForYtmusic(name, artist).catch((err) => {
+        }) : null;
+        const neteaseFallback = qqFallback ? null : await fetchNeteaseLyricForYtmusic(name, artist, lyricLine).catch((err) => {
           console.warn('[YtmusicLyricFallback]', err && err.message);
           return null;
         });
+        const fallback = qqFallback || neteaseFallback;
         if (fallback && fallback.lyric) {
           result = Object.assign({}, result, {
-            lyric: fallback.lyric,
-            trans: fallback.trans,
+            lyric: sanitizeLyricForDisplay(fallback.lyric),
+            trans: sanitizeLyricForDisplay(fallback.trans || ''),
             source: qqFallback ? 'qq-fallback' : 'netease-fallback',
             timed: true,
             matched: fallback.matched,

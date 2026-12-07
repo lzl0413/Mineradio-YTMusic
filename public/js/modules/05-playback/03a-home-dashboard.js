@@ -26,7 +26,8 @@ var HOME_PLATFORM_DAILY_OVERSCAN_ROWS = 3;
 var HOME_PLATFORM_DAILY_MAX_RENDERED_CARDS = 24;
 var homePlatformRecommendationState = {
   open: false,
-  source: 'ytmusic',
+  mode: 'platform',
+  source: 'netease',
   previousFocus: null,
   neteaseLoading: false,
   feeds: {
@@ -878,7 +879,7 @@ function openHomeDashboardLibrary() {
 }
 
 function openHomeDashboardCharts() {
-  openHomePlatformRecommendations(ytmusicLoginStatus && ytmusicLoginStatus.loggedIn ? 'ytmusic' : 'netease');
+  openHomePlatformRecommendations('ytmusic', 'discover');
 }
 
 function homePlatformRecommendationSourceLabel(source) {
@@ -1015,9 +1016,23 @@ function scheduleHomePlatformDailyWindowRender() {
   }
 }
 
+function homePlatformProviderLoggedIn(source) {
+  if (source === 'netease') return typeof loginStatus !== 'undefined' && !!loginStatus.loggedIn;
+  if (source === 'qq') return typeof qqLoginStatus !== 'undefined' && !!qqLoginStatus.loggedIn;
+  if (source === 'kugou') return typeof kugouLoginStatus !== 'undefined' && !!kugouLoginStatus.loggedIn;
+  if (source === 'qishui') return typeof qishuiLoginStatus !== 'undefined' && !!qishuiLoginStatus.loggedIn;
+  if (source === 'ytmusic') return typeof ytmusicLoginStatus !== 'undefined' && !!ytmusicLoginStatus.loggedIn;
+  return false;
+}
+
 function homePlatformRecommendationEmptyHtml(source, message) {
+  var loginProviders = { netease: 'netease', qishui: 'qishui', qq: 'qq', kugou: 'kugou' };
+  var loginProvider = loginProviders[source] && !homePlatformProviderLoggedIn(source) ? source : '';
+  var loginButton = loginProvider
+    ? '<button type="button" class="home-platform-recommend-login" onclick="event.stopPropagation();closeHomePlatformRecommendations();openProviderLogin(\'' + loginProvider + '\')">登录' + escHtml(homePlatformRecommendationSourceLabel(loginProvider)) + '</button>'
+    : '';
   return '<div class="home-platform-recommend-empty"><strong>' + escHtml(homePlatformRecommendationSourceLabel(source)) + ' 暂无可用推荐</strong>' +
-    '<span>' + escHtml(message || '当前版本没有可验证的平台推荐接口，未使用关键词搜索替代。') + '</span></div>';
+    '<span>' + escHtml(message || '当前版本没有可验证的平台推荐接口，未使用关键词搜索替代。') + '</span>' + loginButton + '</div>';
 }
 
 function renderHomePlatformRecommendations() {
@@ -1025,7 +1040,17 @@ function renderHomePlatformRecommendations() {
   var list = document.getElementById('home-platform-recommend-list');
   var status = document.getElementById('home-platform-recommend-status');
   if (!mask || !list || !status) return;
-  var source = homePlatformRecommendationState.source;
+  var mode = homePlatformRecommendationState.mode === 'discover' ? 'discover' : 'platform';
+  var source = mode === 'discover' ? 'ytmusic' : homePlatformRecommendationState.source;
+  homePlatformRecommendationState.source = source;
+  var title = document.getElementById('home-platform-recommend-title');
+  var subtitle = document.getElementById('home-platform-recommend-subtitle');
+  if (title) title.textContent = mode === 'discover' ? '音乐发现' : '平台推荐';
+  if (subtitle) subtitle.textContent = mode === 'discover'
+    ? 'YouTube Music 首页实时推荐，根据你的账号自动更新。'
+    : '只读取平台可验证的推荐数据；YouTube Music 平台推荐还在开发中。';
+  var tabsBox = document.getElementById('home-platform-recommend-tabs');
+  if (tabsBox) tabsBox.style.display = mode === 'discover' ? 'none' : 'flex';
   var tabs = document.querySelectorAll('[data-home-recommend-source]');
   Array.prototype.forEach.call(tabs, function (tab) {
     var selected = tab.getAttribute('data-home-recommend-source') === source;
@@ -1033,6 +1058,12 @@ function renderHomePlatformRecommendations() {
     tab.classList.toggle('active', selected);
   });
   status.classList.remove('is-error');
+
+  if (mode === 'platform' && source === 'ytmusic') {
+    status.textContent = 'YouTube Music 平台推荐功能还未完成';
+    list.innerHTML = homePlatformRecommendationEmptyHtml('ytmusic', '平台推荐里的 YT 实时推荐还在开发中；可以先用「音乐发现」查看 YouTube Music 首页实时推荐。');
+    return;
+  }
 
   if (source === 'netease') {
     if (homeDiscoverState.loading || homePlatformRecommendationState.neteaseLoading) {
@@ -1176,8 +1207,10 @@ async function loadHomePlatformFeedRecommendations(source, force) {
 }
 
 async function loadHomePlatformRecommendations(source, force) {
-  homePlatformRecommendationState.source = source || 'ytmusic';
+  if (homePlatformRecommendationState.mode === 'discover') source = 'ytmusic';
+  homePlatformRecommendationState.source = source || 'netease';
   renderHomePlatformRecommendations();
+  if (homePlatformRecommendationState.mode === 'platform' && homePlatformRecommendationState.source === 'ytmusic') return;
   try {
     if (homePlatformRecommendationState.source === 'netease') {
       await loadHomePlatformNeteaseRecommendations(force);
@@ -1234,6 +1267,7 @@ function bindHomePlatformRecommendationControls() {
   if (tabs) tabs.addEventListener('click', function (event) {
     var tab = event.target.closest('[data-home-recommend-source]');
     if (!tab || !tabs.contains(tab)) return;
+    if (homePlatformRecommendationState.mode === 'discover') return;
     loadHomePlatformRecommendations(tab.getAttribute('data-home-recommend-source'), false);
   });
   if (list) list.addEventListener('click', function (event) {
@@ -1261,31 +1295,42 @@ function bindHomePlatformRecommendationControls() {
   });
 }
 
-function openHomePlatformRecommendations(preferredSource) {
+function openHomePlatformRecommendations(preferredSource, mode) {
   bindHomePlatformRecommendationControls();
   var mask = document.getElementById('home-platform-recommend-mask');
   if (!mask) return;
   homePlatformRecommendationState.previousFocus = document.activeElement;
   homePlatformRecommendationState.open = true;
+  homePlatformRecommendationState.mode = mode === 'discover' ? 'discover' : 'platform';
   mask.classList.add('show');
   mask.setAttribute('aria-hidden', 'false');
-  var defaultSource = ytmusicLoginStatus && ytmusicLoginStatus.loggedIn
+  var defaultSource = homePlatformRecommendationState.mode === 'discover'
     ? 'ytmusic'
     : (loginStatus && loginStatus.loggedIn
       ? 'netease'
-      : (qishuiLoginStatus && (qishuiLoginStatus.loggedIn || qishuiLoginStatus.configured)
-        ? 'qishui'
-        : (kugouLoginStatus && kugouLoginStatus.loggedIn ? 'kugou' : 'netease')));
-  var source = /^(netease|qishui|qq|kugou|ytmusic)$/.test(String(preferredSource || '')) ? preferredSource : defaultSource;
+      : (qqLoginStatus && qqLoginStatus.loggedIn
+        ? 'qq'
+        : (kugouLoginStatus && kugouLoginStatus.loggedIn
+          ? 'kugou'
+          : (qishuiLoginStatus && (qishuiLoginStatus.loggedIn || qishuiLoginStatus.configured) ? 'qishui' : 'netease'))));
+  var requested = String(preferredSource || '');
+  var source;
+  if (homePlatformRecommendationState.mode === 'discover') {
+    source = 'ytmusic';
+  } else {
+    source = /^(netease|qishui|qq|kugou|ytmusic)$/.test(requested) && requested !== 'ytmusic'
+      ? requested
+      : defaultSource;
+  }
   loadHomePlatformRecommendations(source, false);
   setTimeout(function () {
     var activeTab = mask.querySelector('[data-home-recommend-source="' + source + '"]');
-    if (activeTab) activeTab.focus();
+    if (activeTab && homePlatformRecommendationState.mode === 'platform') activeTab.focus();
   }, 0);
 }
 
 function openHomeDashboardRadio() {
-  openHomePlatformRecommendations();
+  openHomePlatformRecommendations(null, 'platform');
 }
 
 function scheduleHomeDashboardRefresh() {
