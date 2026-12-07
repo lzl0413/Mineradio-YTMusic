@@ -106,8 +106,6 @@
             <path d="m21 21-4.35-4.35" />
           </svg>
           <input id="search-input" type="text" placeholder="搜索歌曲、歌手..." autocomplete="off" spellcheck="false">
-          <button id="search-filter-btn" class="search-filter-btn" type="button" onclick="toggleSearchFilterPanel(event)"
-            aria-haspopup="true" title="筛选混合搜索的音源">音源</button>
         </div>
         <div id="search-mode-tabs" class="search-mode-tabs" role="tablist" aria-label="Search mode">
           <button id="search-mode-song" class="active" type="button" onclick="setSearchMode('song')"
@@ -1330,6 +1328,7 @@
               <div id="control-title" class="control-title" onclick="openTrackDetailModal('song')" title="歌曲详情">
                 <span id="control-title-text" class="control-title-text"></span>
                 <span id="control-title-badges" class="control-title-badges"></span>
+                <span id="actual-quality-badge" class="actual-quality-badge" hidden></span>
                 <div id="quality-control" class="quality-control control-quality-chip">
                   <button id="quality-btn" class="ctrl-btn quality-pill" onclick="toggleQualityPanel(event)" title="Quality"><span
                       id="quality-btn-label">SQ</span></button>

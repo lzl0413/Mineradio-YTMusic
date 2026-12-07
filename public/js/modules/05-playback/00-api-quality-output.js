@@ -201,6 +201,41 @@ function playbackResolvedQualityText(data, provider) {
   var br = playbackBitrateLabel(data.br);
   return br ? (label + ' · ' + br) : label;
 }
+function actualAudioQualityBadgeValue(data) {
+  data = data || {};
+  var br = Number(data.br) || 0;
+  var itag = String(data.itag || '');
+  if (br >= 240000 || itag === '141') return '256K';
+  if (br >= 180000) return '192K';
+  if (br >= 150000 || itag === '251') return '160K';
+  if (br >= 120000 || itag === '140') return '128K';
+  if (br > 0) return Math.round(br / 1000) + 'K';
+  return '';
+}
+function clearActualQualityBadge() {
+  var badge = document.getElementById('actual-quality-badge');
+  if (!badge) return;
+  badge.hidden = true;
+  badge.textContent = '';
+  badge.classList.remove('is-256', 'is-low');
+  badge.title = '';
+}
+function updateActualQualityBadge(data, provider) {
+  var badge = document.getElementById('actual-quality-badge');
+  if (!badge) return;
+  var value = actualAudioQualityBadgeValue(data);
+  if (!value) {
+    clearActualQualityBadge();
+    return;
+  }
+  badge.hidden = false;
+  badge.textContent = value;
+  badge.classList.toggle('is-256', value === '256K');
+  badge.classList.toggle('is-low', value !== '256K');
+  var br = Number(data && data.br) || 0;
+  badge.title = '实际播放音质: ' + value + (br ? ' · ' + Math.round(br / 1000) + ' kbps' : '') +
+    (provider ? ' · ' + playbackQualityLabel(data && data.level || 'hires', provider) : '');
+}
 function readPlaybackQualityPreference() {
   var fallback = {
     netease: PLAYBACK_QUALITY_DEFAULTS.netease,

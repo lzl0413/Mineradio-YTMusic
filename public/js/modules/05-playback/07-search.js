@@ -3,9 +3,6 @@ var searchTimer = null;
 var searchRequestSeq = 0;
 var searchLastResultQuery = '';
 var searchProviderNotice = '';
-var SEARCH_SOURCE_FILTER_STORE_KEY = 'mineradio-search-source-filter-v1';
-var searchSourceFilterDisabled = readSearchSourceFilterDisabled();
-var searchSourceFilterPanel = null;
 var SEARCH_HISTORY_STORE_KEY = 'mineradio-search-history';
 var SEARCH_HISTORY_STORE_VERSION = 3;
 var SEARCH_HISTORY_MODES = ['song', 'netease', 'qq', 'kugou', 'qishui', 'ytmusic', 'podcast'];
@@ -445,112 +442,6 @@ document.addEventListener('click', function (e) {
 });
 updateSearchModeTabs();
 
-function readSearchSourceFilterDisabled() {
-  try {
-    var parsed = JSON.parse(localStorage.getItem(SEARCH_SOURCE_FILTER_STORE_KEY) || '[]');
-    return Array.isArray(parsed) ? parsed.filter(function (provider) { return typeof provider === 'string'; }) : [];
-  } catch (e) { return []; }
-}
-function saveSearchSourceFilterDisabled(list) {
-  searchSourceFilterDisabled = Array.isArray(list) ? list.slice() : [];
-  try { localStorage.setItem(SEARCH_SOURCE_FILTER_STORE_KEY, JSON.stringify(searchSourceFilterDisabled)); } catch (e) { }
-}
-function searchSourceFilterEnabled(provider) {
-  return searchSourceFilterDisabled.indexOf(provider) < 0;
-}
-function setSearchSourceFilterEnabled(provider, enabled) {
-  var list = searchSourceFilterDisabled.filter(function (item) { return item !== provider; });
-  if (!enabled) list.push(provider);
-  saveSearchSourceFilterDisabled(list);
-  updateSearchFilterButton();
-}
-function searchFilterProviderLabel(provider) {
-  var meta = typeof platformMeta === 'function' ? platformMeta(provider) : null;
-  return meta && meta.label || provider;
-}
-function rerunSearchAfterFilterChange() {
-  updateSearchFilterButton();
-  var query = $input && $input.value.trim();
-  if (query) doSearch(query);
-  else renderSearchHistory();
-}
-function renderSearchFilterPanel() {
-  var panel = searchSourceFilterPanel;
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'search-filter-panel';
-    panel.className = 'search-filter-panel';
-    panel.addEventListener('click', function (e) { e.stopPropagation(); });
-    panel.addEventListener('change', function (e) {
-      var input = e.target && e.target.closest ? e.target.closest('[data-search-source]') : null;
-      if (!input) return;
-      setSearchSourceFilterEnabled(input.getAttribute('data-search-source'), input.checked);
-      rerunSearchAfterFilterChange();
-    });
-    document.body.appendChild(panel);
-    searchSourceFilterPanel = panel;
-  }
-  var rows = MUSIC_SEARCH_PROVIDER_ORDER.map(function (provider) {
-    var checked = searchSourceFilterEnabled(provider) ? ' checked' : '';
-    return '<label class="search-filter-option"><input type="checkbox" data-search-source="' + provider + '"' + checked + '><span>' + escHtml(searchFilterProviderLabel(provider)) + '</span></label>';
-  }).join('');
-  panel.innerHTML = '<div class="search-filter-head"><b>搜索音源</b><span>只影响 All 混合搜索</span></div>' + rows +
-    '<div class="search-filter-actions"><button type="button" data-search-filter-all="1">全选</button><button type="button" data-search-filter-none="1">全不选</button></div>';
-  var allBtn = panel.querySelector('[data-search-filter-all]');
-  var noneBtn = panel.querySelector('[data-search-filter-none]');
-  if (allBtn) allBtn.addEventListener('click', function () {
-    saveSearchSourceFilterDisabled([]);
-    renderSearchFilterPanel();
-    rerunSearchAfterFilterChange();
-  });
-  if (noneBtn) noneBtn.addEventListener('click', function () {
-    saveSearchSourceFilterDisabled(MUSIC_SEARCH_PROVIDER_ORDER.slice());
-    renderSearchFilterPanel();
-    rerunSearchAfterFilterChange();
-  });
-  return panel;
-}
-function updateSearchFilterButton() {
-  var btn = document.getElementById('search-filter-btn');
-  if (!btn) return;
-  var total = MUSIC_SEARCH_PROVIDER_ORDER.length;
-  var enabled = MUSIC_SEARCH_PROVIDER_ORDER.filter(searchSourceFilterEnabled).length;
-  btn.classList.toggle('filtering', enabled !== total);
-  btn.textContent = enabled === total ? '音源' : ('音源 ' + enabled + '/' + total);
-}
-function positionSearchFilterPanel() {
-  var panel = searchSourceFilterPanel;
-  var btn = document.getElementById('search-filter-btn');
-  if (!panel || !btn) return;
-  var rect = btn.getBoundingClientRect();
-  var width = Math.min(280, window.innerWidth - 24);
-  panel.style.width = width + 'px';
-  panel.style.left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left)) + 'px';
-  panel.style.top = Math.min(window.innerHeight - 80, rect.bottom + 8) + 'px';
-}
-function toggleSearchFilterPanel(event) {
-  if (event && event.stopPropagation) event.stopPropagation();
-  var panel = renderSearchFilterPanel();
-  if (panel.classList.contains('show')) {
-    panel.classList.remove('show');
-    return;
-  }
-  positionSearchFilterPanel();
-  panel.classList.add('show');
-  updateSearchFilterButton();
-}
-function initSearchSourceFilter() {
-  updateSearchFilterButton();
-  document.addEventListener('click', function (e) {
-    var panel = searchSourceFilterPanel;
-    if (!panel || !panel.classList.contains('show')) return;
-    if (panel.contains(e.target)) return;
-    if (e.target && e.target.closest && e.target.closest('#search-filter-btn')) return;
-    panel.classList.remove('show');
-  });
-  window.addEventListener('resize', positionSearchFilterPanel);
-}
-
 function songProviderKey(song) {
   if (song && (song.provider === 'spotify' || song.source === 'spotify' || song.type === 'spotify' || song.spotifyId || song.spotifyUri)) return 'spotify';
   if (song && (song.provider === 'ytmusic' || song.source === 'ytmusic' || song.type === 'ytmusic' || song.ytmusicId && !song.provider)) return 'ytmusic';
@@ -892,13 +783,7 @@ function searchModeProvider(mode) {
 function activeSearchProvidersForMode(mode) {
   var specific = searchModeProvider(mode);
   if (specific) return searchProviderCanSearch(specific) ? [specific] : [];
-  var available = MUSIC_SEARCH_PROVIDER_ORDER.filter(searchProviderCanSearch);
-  var enabled = available.filter(searchSourceFilterEnabled);
-  if (!enabled.length) {
-    searchProviderNotice = '已隐藏全部搜索音源，请点搜索栏的「音源」重新勾选';
-    return [];
-  }
-  return enabled;
+  return MUSIC_SEARCH_PROVIDER_ORDER.filter(searchProviderCanSearch);
 }
 function searchProviderLoginNotice(mode) {
   var specific = searchModeProvider(mode);
@@ -1190,7 +1075,7 @@ async function fetchMusicSearchResults(q, mode, previousPages) {
   searchProviderNotice = '';
   var providers = activeSearchProvidersForMode(mode);
   if (!providers.length) {
-    if (!searchProviderNotice) searchProviderNotice = searchProviderLoginNotice(mode);
+    searchProviderNotice = searchProviderLoginNotice(mode);
     return { songs: [], providerPages: {}, hasMore: false };
   }
   previousPages = previousPages && typeof previousPages === 'object' ? previousPages : null;
@@ -1441,6 +1326,4 @@ async function doSearch(q, opts) {
 
 // ============================================================
 //  音频上下文 & 频谱分析
-
-initSearchSourceFilter();
 

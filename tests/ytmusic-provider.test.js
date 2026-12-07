@@ -192,14 +192,13 @@ test('NetEase recommendation fallback excludes YouTube Music playlists', () => {
   assert.match(source, /pl\.provider \|\| 'netease'/);
 });
 
-test('mixed search exposes a provider filter', () => {
+test('search uses the original mode tabs without the custom source filter', () => {
   const searchSource = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '05-playback', '07-search.js'), 'utf8');
-  assert.match(searchSource, /SEARCH_SOURCE_FILTER_STORE_KEY/);
-  assert.match(searchSource, /function searchSourceFilterEnabled/);
-  assert.match(searchSource, /function toggleSearchFilterPanel/);
-  assert.match(searchSource, /available\.filter\(searchSourceFilterEnabled\)/);
+  assert.doesNotMatch(searchSource, /SEARCH_SOURCE_FILTER_STORE_KEY/);
+  assert.doesNotMatch(searchSource, /searchSourceFilterEnabled/);
+  assert.doesNotMatch(searchSource, /toggleSearchFilterPanel/);
   const html = fs.readFileSync(path.join(appRoot, 'public', 'index.html'), 'utf8');
-  assert.match(html, /id="search-filter-btn"/);
+  assert.doesNotMatch(html, /id="search-filter-btn"/);
   const css = fs.readFileSync(path.join(appRoot, 'public', 'css', 'index.css'), 'utf8');
-  assert.match(css, /\.search-filter-panel/);
+  assert.doesNotMatch(css, /\.search-filter-panel/);
 });

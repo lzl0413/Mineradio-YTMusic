@@ -18707,155 +18707,6 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   width: 100%
 }
 
-/* Search source filter (mixed "All" search) */
-.search-mode-tabs button.search-filter-btn {
-  margin-left: 3px;
-  padding: 0 9px;
-  border: 1px solid rgba(255, 255, 255, .10);
-  color: rgba(255, 255, 255, .52);
-  letter-spacing: .3px
-}
-
-.search-mode-tabs button.search-filter-btn:hover {
-  color: rgba(255, 255, 255, .86);
-  border-color: rgba(255, 255, 255, .20)
-}
-
-.search-mode-tabs button.search-filter-btn.filtering {
-  color: #ffe1e5;
-  border-color: rgba(255, 77, 94, .34);
-  background: rgba(255, 77, 94, .10)
-}
-
-.search-filter-panel {
-  position: fixed;
-  z-index: 1200;
-  display: none;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, .11);
-  background: rgba(18, 20, 24, .96);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px)
-}
-
-.search-filter-panel.show {
-  display: flex
-}
-
-.search-filter-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 2px 2px
-}
-
-.search-filter-head b {
-  font-size: 12px;
-  color: rgba(255, 255, 255, .86)
-}
-
-.search-filter-head span {
-  font-size: 9.5px;
-  color: rgba(255, 255, 255, .36)
-}
-
-.search-filter-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 9px;
-  cursor: pointer;
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, .72);
-  transition: background .16s ease
-}
-
-.search-filter-option:hover {
-  background: rgba(255, 255, 255, .06)
-}
-
-.search-filter-option input {
-  width: 13px;
-  height: 13px;
-  accent-color: #ff4d5e;
-  margin: 0
-}
-
-.search-filter-actions {
-  display: flex;
-  gap: 8px;
-  padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, .07)
-}
-
-.search-filter-actions button {
-  flex: 1;
-  height: 26px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, .10);
-  background: rgba(255, 255, 255, .04);
-  color: rgba(255, 255, 255, .62);
-  font-family: inherit;
-  font-size: 10.5px;
-  cursor: pointer
-}
-
-.search-filter-actions button:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, .08)
-}
-
-/* Search source filter button lives inside the search box so it stays visible in simple mode */
-#search-box {
-  position: relative
-}
-
-#search-box #search-input {
-  padding-right: 82px
-}
-
-#search-box #search-filter-btn {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  margin: 0;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, .13);
-  background: rgba(255, 255, 255, .06);
-  color: rgba(255, 255, 255, .60);
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: .4px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background .18s ease, color .18s ease, border-color .18s ease
-}
-
-#search-box #search-filter-btn:hover {
-  color: #fff;
-  border-color: rgba(255, 255, 255, .24);
-  background: rgba(255, 255, 255, .11)
-}
-
-#search-box #search-filter-btn.filtering {
-  color: #ffe1e5;
-  border-color: rgba(255, 77, 94, .38);
-  background: rgba(255, 77, 94, .14)
-}
-
 /* Platform recommendation: WIP badge and empty-state login action */
 .home-platform-recommend-tabs button .home-platform-recommend-wip {
   margin-left: 5px;
@@ -18906,4 +18757,33 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   border-color: rgba(255, 77, 94, .62);
   background: rgba(255, 77, 94, .20);
   color: #fff
+}
+
+/* Actual resolved audio quality, e.g. 256K for YouTube Music Premium */
+.actual-quality-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 15px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .62);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: .3px;
+  line-height: 1;
+  vertical-align: middle
+}
+
+.actual-quality-badge.is-256 {
+  border-color: rgba(255, 210, 120, .40);
+  background: rgba(255, 210, 120, .12);
+  color: #ffe1a0
+}
+
+.actual-quality-badge.is-low {
+  border-color: rgba(255, 255, 255, .10);
+  color: rgba(255, 255, 255, .42)
 }

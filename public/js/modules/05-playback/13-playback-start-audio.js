@@ -988,6 +988,7 @@ async function playLocalQueueSong(song, idx, token, firstVisualPlay, opts, resum
 
 async function playQueueAt(idx, opts) {
   opts = opts || {};
+  if (typeof clearActualQualityBadge === 'function') clearActualQualityBadge();
   if (typeof beginSourceFallbackPlaybackInvocation === 'function' && !beginSourceFallbackPlaybackInvocation(opts)) return false;
   if (idx < 0 || idx >= playQueue.length) return false;
   if (typeof ensurePlaylistQueueHydratedAhead === 'function') ensurePlaylistQueueHydratedAhead(idx);
@@ -1244,6 +1245,7 @@ async function playQueueAt(idx, opts) {
         return false;
       }
       var resolvedQualityText = playbackResolvedQualityText(data, playbackProvider);
+      if (typeof updateActualQualityBadge === 'function') updateActualQualityBadge(data, playbackProvider);
       var qualityDowngraded = !!(data && data.level && playbackQualityWasDowngraded(requestedQuality, data.level, playbackProvider));
       if (qualityDowngraded) markPlaybackQualityRuntimeCap(song, playbackProvider, data.level, 'resolved-lower');
       if (!opts.startupAutoplay && !isQQPlayback && qualityDowngraded) {
