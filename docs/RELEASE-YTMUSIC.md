@@ -8,6 +8,8 @@
 - **YouTube Music 登录**
   - Google 设备码登录（账号识别、搜索、播放）
   - 系统 Chrome/Edge 浏览器 Cookie 登录（读取音乐库、会员 256k 音质）
+  - 右上角账号简写为 `YT`，登录界面显示 `YT Music`
+  - 自动识别 YouTube Music Premium 并显示 `VIP`
 - **音乐库**
   - 读取 YouTube Music 资料库歌单与「我喜欢的音乐」
   - 播放整张歌单、查看专辑详情
@@ -66,5 +68,5 @@ npm start
 ## 校验
 
 ```text
-SHA256: B77877A26B94C7DC9D5D2A53E95E9FBD728575A99D3098D60E62F28F9865830E
+SHA256: 882691D219D6ADC58FBC15274A645E63D64844C98A6381A8F0259CDDEE32D53C
 ```
