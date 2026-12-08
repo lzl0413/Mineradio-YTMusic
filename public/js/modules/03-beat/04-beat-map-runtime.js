@@ -41,7 +41,9 @@ function tickMRBeatMapEvents(t) {
   if (mrBeatMapEventRef !== currentBeatMap || t < mrBeatMapEventLastT - 0.25) {
     resetMRBeatMapEventCursor(t);
   }
-  var events = currentBeatMap.beats && currentBeatMap.beats.length ? currentBeatMap.beats : currentBeatMap.kicks;
+  var events = currentBeatMap.pulseBeats && currentBeatMap.pulseBeats.length
+    ? currentBeatMap.pulseBeats
+    : (currentBeatMap.beats && currentBeatMap.beats.length ? currentBeatMap.beats : currentBeatMap.kicks);
   if (!events) return;
   var lookahead = 0.10;
   while (mrBeatMapEventIdx < events.length) {
@@ -53,10 +55,16 @@ function tickMRBeatMapEvents(t) {
     if (time < t - 0.15) continue;
     var strength = typeof event === 'number' ? 0.55 : (Number(event.strength) || 0.55);
     var impact = typeof event === 'number' ? strength : (Number(event.impact) || strength);
+    var low = typeof event === 'number' ? 0 : (Number(event.low) || 0);
+    var body = typeof event === 'number' ? 0 : (Number(event.body) || 0);
     emitMRBeatEvent({
       time: time,
       strength: Math.max(0, Math.min(1, strength)),
       impact: Math.max(0, Math.min(1, impact)),
+      low: Math.max(0, Math.min(1, low)),
+      body: Math.max(0, Math.min(1, body)),
+      tone: typeof event === 'number' ? '' : String(event.tone || ''),
+      ghost: typeof event === 'number' ? false : !!event.ghost,
       source: 'map',
       kind: 'kick'
     });

@@ -414,6 +414,10 @@ function animate() {
           strength: Math.max(0, Math.min(1, realtimeBeat.strength || 0)),
           impact: Math.max(0, Math.min(1, realtimeBeat.confidence || 0)),
           confidence: Math.max(0, Math.min(1, realtimeBeat.confidence || 0)),
+          low: Math.max(0, Math.min(1, realtimeBeat.low || 0)),
+          body: Math.max(0, Math.min(1, realtimeBeat.body || 0)),
+          lowDominance: Math.max(0, Math.min(4, realtimeBeat.lowDominance || 0)),
+          score: Math.max(0, Math.min(1, realtimeBeat.score || 0)),
           source: 'live',
           kind: 'kick',
           tempoAssist: !!realtimeBeat.tempoAssist

@@ -43,6 +43,8 @@ var STAGE_RADIO_CFG = {
   beat: true,         // 鼓点 / 低音效果总开关：false = 全部关掉，也不再分析声音
   kickHz: 150,        // 只看多低的声音（Hz）：150 = 底鼓 + 贝斯；抓到贝斯太多可以试 100
   kickRatio: 1.5,     // 视觉鼓点密度：越大越稀疏，越小越密集（1.1~1.9）
+  kickLowFloor: 0.50, // 只有低频占比够高的重击才震：贝斯/人声/普通拍不触发
+  kickStrengthFloor: 0.55, // 这一下鼓点本身要够强
   kickFloor: 0.25,    // 低音整体太小声的不算（0~1）：前奏、安静段落里的小声响不会出水波纹
   kickPeakFloor: 0.06, // 这一下低音的「冲击」至少要多大才算
   minGap: 220,        // 两下「咚」之间至少隔多少毫秒
@@ -417,6 +419,16 @@ function stageRadioQueueBeat(detail) {
   if (!isFinite(beatTime)) beatTime = nowAudio;
   var delayMs = Math.max(0, (beatTime - nowAudio) * 1000);
   if (delayMs > 300 || beatTime < nowAudio - 0.15) return;
+  var low = Number(detail.low);
+  var strength = Number(detail.strength);
+  if (!isFinite(low)) low = detail.source === 'live' ? 0 : 0;
+  if (!isFinite(strength)) strength = 0.55;
+  var lowFloor = Number(STAGE_RADIO_CFG.kickLowFloor);
+  var strengthFloor = Number(STAGE_RADIO_CFG.kickStrengthFloor);
+  if (!isFinite(lowFloor)) lowFloor = 0.45;
+  if (!isFinite(strengthFloor)) strengthFloor = 0.48;
+  if (detail.ghost) return;
+  if (low < lowFloor || strength < strengthFloor) return;
   var kickRatio = Number(STAGE_RADIO_CFG.kickRatio);
   if (!isFinite(kickRatio)) kickRatio = 1.5;
   var sensitivity = Math.max(0.2, Math.min(1, 2.1 - kickRatio));
