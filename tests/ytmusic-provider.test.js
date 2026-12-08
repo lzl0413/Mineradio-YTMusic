@@ -168,7 +168,7 @@ test('YouTube Music lyrics fall back to timed QQ/NetEase LRC', () => {
   assert.match(serverSource, /async function fetchLrclibLyricForYtmusic\(/);
   assert.match(serverSource, /function lyricFallbackLooksUsable/);
   assert.match(serverSource, /function lyricLanguageMatchesRequest/);
-  assert.match(serverSource, /lyricLanguageMatchesRequest\(name, artist, lyric\)/);
+  assert.match(serverSource, /lyricLanguageMatchesRequest\(languageRequestName, artist, lyric\)/);
 
   const lyricSource = fs.readFileSync(path.join(appRoot, 'public', 'js', 'modules', '06-lyrics', '00-lyrics-fetch-parse.js'), 'utf8');
   assert.match(lyricSource, /name=' \+ encodeURIComponent\(song\.name/);
