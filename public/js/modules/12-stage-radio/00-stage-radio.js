@@ -42,7 +42,7 @@ var STAGE_RADIO_CFG = {
   // —— 鼓点律动（和原来的油猴脚本同一套参数） ——
   beat: true,         // 鼓点 / 低音效果总开关：false = 全部关掉，也不再分析声音
   kickHz: 150,        // 只看多低的声音（Hz）：150 = 底鼓 + 贝斯；抓到贝斯太多可以试 100
-  kickRatio: 1.5,     // 能量跳到最近平均的几倍才算「咚」：漏掉重鼓就调小（1.35），抓到杂音就调大（1.7）
+  kickRatio: 1.5,     // 视觉鼓点密度：越大越稀疏，越小越密集（1.1~1.9）
   kickFloor: 0.25,    // 低音整体太小声的不算（0~1）：前奏、安静段落里的小声响不会出水波纹
   kickPeakFloor: 0.06, // 这一下低音的「冲击」至少要多大才算
   minGap: 220,        // 两下「咚」之间至少隔多少毫秒
@@ -420,7 +420,9 @@ function stageRadioQueueBeat(detail) {
   var kickRatio = Number(STAGE_RADIO_CFG.kickRatio);
   if (!isFinite(kickRatio)) kickRatio = 1.5;
   var sensitivity = Math.max(0.2, Math.min(1, 2.1 - kickRatio));
-  var minBeatGap = 0.13 - sensitivity * 0.07;
+  // Visual refractory period. A single kick can produce multiple onsets in
+  // the analyser/map; only the first one drives the ripple/camera/lyric.
+  var minBeatGap = 0.24 - sensitivity * 0.06;
   if (stageRadioBeatLastAudio >= 0 && beatTime - stageRadioBeatLastAudio < minBeatGap) return;
   stageRadioBeatLastAudio = beatTime;
   var strength = Number(detail.strength);
