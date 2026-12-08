@@ -411,6 +411,70 @@ var stageRadio = {
 var stageRadioBeatQueue = [];
 var stageRadioBeatLastAudio = -1;
 var stageRadioBeatMapRef = null;
+var stageRadioBeatProfileRef = null;
+var stageRadioBeatProfile = null;
+
+function stageRadioPercentile(values, p) {
+  if (!values || !values.length) return 0;
+  var sorted = values.slice().sort(function (a, b) { return a - b; });
+  return sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor(sorted.length * p)))];
+}
+
+function stageRadioMapProfileNow() {
+  var map = (typeof currentBeatMap !== 'undefined') ? currentBeatMap : null;
+  if (map === stageRadioBeatProfileRef && stageRadioBeatProfile) return stageRadioBeatProfile;
+  stageRadioBeatProfileRef = map;
+  if (!map) { stageRadioBeatProfile = null; return null; }
+  var list = (map.pulseBeats && map.pulseBeats.length) ? map.pulseBeats : (map.beats || []);
+  var lows = [];
+  var strengths = [];
+  var impactsByWindow = {};
+  for (var i = 0; i < list.length; i++) {
+    var event = list[i];
+    if (typeof event === 'number') continue;
+    var low = Number(event.low);
+    var strength = Number(event.strength);
+    if (isFinite(low)) lows.push(low);
+    if (isFinite(strength)) strengths.push(strength);
+    var at = Number(event.time);
+    if (isFinite(at) && isFinite(low) && isFinite(strength)) {
+      var windowIdx = Math.floor(at / 8);
+      var impact = low * 0.40 + strength * 0.60;
+      if (!impactsByWindow[windowIdx]) impactsByWindow[windowIdx] = [];
+      impactsByWindow[windowIdx].push(impact);
+    }
+  }
+  // Relative to this song: a quiet ballad may have low around 0.35 while an
+  // EDM track sits around 0.7. Fixed absolute floors would silence one of them.
+  var lowFloor = Math.max(0.24, Math.min(0.52, stageRadioPercentile(lows, 0.30) - 0.04));
+  var strengthFloor = Math.max(0.36, Math.min(0.64, stageRadioPercentile(strengths, 0.30) - 0.03));
+  var windowMeans = {};
+  var means = [];
+  Object.keys(impactsByWindow).forEach(function (key) {
+    var values = impactsByWindow[key];
+    var sum = 0;
+    for (var j = 0; j < values.length; j++) sum += values[j];
+    var mean = sum / Math.max(1, values.length);
+    windowMeans[key] = mean;
+    means.push(mean);
+  });
+  var windowFloor = 0;
+  if (means.length >= 3) {
+    var p25 = stageRadioPercentile(means, 0.25);
+    var p75 = stageRadioPercentile(means, 0.75);
+    // Only songs with a clear quiet/loud contrast get a "climax" gate.
+    // Steady drum songs (e.g. 安和桥) keep following every heavy kick.
+    if (p25 > 0.05 && p75 > p25 * 1.15) windowFloor = stageRadioPercentile(means, 0.50);
+  }
+  stageRadioBeatProfile = {
+    lowFloor: lowFloor,
+    strengthFloor: strengthFloor,
+    windowMeans: windowMeans,
+    windowFloor: windowFloor,
+    windowSize: 8
+  };
+  return stageRadioBeatProfile;
+}
 
 function stageRadioQueueBeat(detail) {
   if (!stageRadio.open || !STAGE_RADIO_CFG.beat || !detail) return;
@@ -425,8 +489,19 @@ function stageRadioQueueBeat(detail) {
   if (!isFinite(strength)) strength = 0.55;
   var lowFloor = Number(STAGE_RADIO_CFG.kickLowFloor);
   var strengthFloor = Number(STAGE_RADIO_CFG.kickStrengthFloor);
-  if (!isFinite(lowFloor)) lowFloor = 0.45;
-  if (!isFinite(strengthFloor)) strengthFloor = 0.48;
+  if (!isFinite(lowFloor)) lowFloor = 0.50;
+  if (!isFinite(strengthFloor)) strengthFloor = 0.55;
+  if (detail.source === 'map') {
+    var mapProfile = stageRadioMapProfileNow();
+    if (mapProfile) {
+      lowFloor = mapProfile.lowFloor;
+      strengthFloor = mapProfile.strengthFloor;
+      if (mapProfile.windowFloor > 0) {
+        var sectionMean = mapProfile.windowMeans[Math.floor(beatTime / mapProfile.windowSize)] || 0;
+        if (sectionMean < mapProfile.windowFloor) return;
+      }
+    }
+  }
   if (detail.ghost) return;
   if (low < lowFloor || strength < strengthFloor) return;
   var kickRatio = Number(STAGE_RADIO_CFG.kickRatio);
