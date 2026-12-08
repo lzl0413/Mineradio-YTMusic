@@ -1,6 +1,6 @@
 # YouTube Music 接入说明（Mineradio 增强版）
 
-> 本目录记录在 Mineradio 2.2.1 源码上新增 **YouTube Music** 平台接入的实现与使用方式。
+> 本目录记录在 Mineradio 2.2.1.2 源码上新增 **YouTube Music** 平台接入的实现与使用方式。
 > 该增强版是个人二创，不属于 Mineradio 官方发行版；原项目采用 GPL-3.0。
 
 ---
@@ -54,7 +54,7 @@ npm run build:win       # 生成 NSIS 安装包
 `dist/` 已被 `.gitignore` 忽略，不需要提交。运行源码需要 Node.js 20+（`youtubei.js` 为 ESM，
 主进程通过动态 `import()` 加载）。
 
-安装包 `dist/Mineradio-2.2.1-Setup.exe` 默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`
+安装包 `dist/Mineradio-2.2.1.2-Setup.exe` 默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`
 （如果存在可用的 D–Z 盘则优先 `D:\Mineradio`），不会再写 `C:\Mineradio` 根目录。
 
 ---

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2.1.2
+
+- 修复 Gareth.T《colors》等“英文歌名/艺人但歌词是中文”的歌曲被匹配成英文歌词的问题：现在用 YouTube Music 第一句歌词参与语言与首句校验。
+- 合并 Stage Radio 最新 PR：更有电影感的切歌、前奏音符效果。
+- 保留 2.2.1.1 的 Stage Radio polish 与 2.2.1 全部功能。
+
 ## v2.2.1.1
 
 - 合并 Stage Radio polish：更顺滑的切歌过渡、更重的 kick 检测与视觉响应。

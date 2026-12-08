@@ -1,4 +1,4 @@
-# Mineradio YouTube Music 二创版 · v2.2.1.1
+# Mineradio YouTube Music 二创版 · v2.2.1.2
 
 这是 [XxHuberrr/Mineradio-paused](https://github.com/XxHuberrr/Mineradio-paused) 的非官方二创版本，
 在保留原项目 GPL-3.0 授权与署名的基础上，新增 YouTube Music 支持。
@@ -23,6 +23,7 @@
 - **歌词**
   - 回退链：QQ 音乐 → 网易云 → LRCLIB → YouTube Music 文本
   - 按第一句歌词反查，按版本时长/标题选择原版 LRC
+  - 用 YT 第一句歌词校验语言与首句，修复 Gareth.T《colors》等英文歌名/艺人但中文歌词被匹配成英文的问题
   - 过滤作词/作曲行，避免中文歌匹配到英文翻译版本
   - 修复秒/毫秒单位与旧缓存问题
 - **播放**
@@ -33,13 +34,14 @@
 - **Stage Radio**
   - 新增 Stage Radio 视觉模式与 UI 自动隐藏
   - 合并 Stage Radio polish：更顺滑的切歌过渡、更重的 kick 检测
+  - 合并电影感切歌与前奏音符效果
   - 弹窗层级高于 SR，Esc 优先关闭弹窗
 - **安装**
   - 安装器默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`，避免写入 `C:\Mineradio` 失败
 
 ## 安装
 
-1. 下载本 Release 的 `Mineradio-2.2.1.1-Setup.exe`
+1. 下载本 Release 的 `Mineradio-2.2.1.2-Setup.exe`
 2. SmartScreen 提示时选择「更多信息 → 仍要运行」
 3. 按向导安装，桌面/开始菜单会生成 Mineradio 快捷方式
 
@@ -77,5 +79,5 @@ npm start
 ## 校验
 
 ```text
-SHA256: 201A410803CAE79E87FC3D2027E245F32C07FC87C176AFEBB8476D91CE8BE1CC
+SHA256: 1491F49EEB7F92E38F6FF25DE2D855003663259F747793AFFA405C58F673938C
 ```
