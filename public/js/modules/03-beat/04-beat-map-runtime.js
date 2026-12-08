@@ -1,3 +1,69 @@
+// Unified beat event bus. Both the offline beatmap and the realtime engine feed
+// this, so visual consumers (Stage Radio, future effects) do not each run a
+// separate, frame-sampled kick detector.
+var MRBeatBus = (typeof window !== 'undefined' && typeof window.EventTarget === 'function')
+  ? new window.EventTarget()
+  : null;
+if (MRBeatBus) window.MRBeatBus = MRBeatBus;
+
+function emitMRBeatEvent(detail) {
+  if (!MRBeatBus || !detail) return;
+  try {
+    MRBeatBus.dispatchEvent(new CustomEvent('beat', { detail: detail }));
+  } catch (_) {}
+}
+
+var mrBeatMapEventIdx = 0;
+var mrBeatMapEventRef = null;
+var mrBeatMapEventLastT = 0;
+
+function mrBeatMapEventTime(event) {
+  if (event == null) return NaN;
+  return typeof event === 'number' ? event : Number(event.time);
+}
+
+function resetMRBeatMapEventCursor(t) {
+  mrBeatMapEventRef = currentBeatMap || null;
+  mrBeatMapEventIdx = 0;
+  mrBeatMapEventLastT = isFinite(t) ? t : 0;
+  var events = currentBeatMap && (currentBeatMap.beats && currentBeatMap.beats.length ? currentBeatMap.beats : currentBeatMap.kicks);
+  if (!events) return;
+  while (mrBeatMapEventIdx < events.length && mrBeatMapEventTime(events[mrBeatMapEventIdx]) < mrBeatMapEventLastT - 0.12) {
+    mrBeatMapEventIdx++;
+  }
+}
+
+// Emit map beats slightly before they are audible so Stage Radio can schedule
+// its CSS animations against audio.currentTime instead of starting late.
+function tickMRBeatMapEvents(t) {
+  if (!currentBeatMap || !audio || audio.paused) return;
+  t = isFinite(t) ? t : 0;
+  if (mrBeatMapEventRef !== currentBeatMap || t < mrBeatMapEventLastT - 0.25) {
+    resetMRBeatMapEventCursor(t);
+  }
+  var events = currentBeatMap.beats && currentBeatMap.beats.length ? currentBeatMap.beats : currentBeatMap.kicks;
+  if (!events) return;
+  var lookahead = 0.10;
+  while (mrBeatMapEventIdx < events.length) {
+    var event = events[mrBeatMapEventIdx];
+    var time = mrBeatMapEventTime(event);
+    if (!isFinite(time)) { mrBeatMapEventIdx++; continue; }
+    if (time > t + lookahead) break;
+    mrBeatMapEventIdx++;
+    if (time < t - 0.15) continue;
+    var strength = typeof event === 'number' ? 0.55 : (Number(event.strength) || 0.55);
+    var impact = typeof event === 'number' ? strength : (Number(event.impact) || strength);
+    emitMRBeatEvent({
+      time: time,
+      strength: Math.max(0, Math.min(1, strength)),
+      impact: Math.max(0, Math.min(1, impact)),
+      source: 'map',
+      kind: 'kick'
+    });
+  }
+  mrBeatMapEventLastT = t;
+}
+
 function smoothBeatMapHandoff(songId, map, token, song) {
   if (!map) return;
   showBeatChip('节奏缓冲中…');
@@ -45,6 +111,7 @@ function syncBeatMapPlaybackCursor(t, preserveVisualState) {
   }
   if (preserveVisualState) alignBeatCameraCursorToTime(t);
   else syncBeatCameraToTime(t);
+  resetMRBeatMapEventCursor(t);
 }
 
 function syncPodcastDjMapCursor(t, preserveVisualState) {
@@ -102,6 +169,7 @@ function tickBeatMap() {
     if (gridTimingLocked || !realtimeHasLock) triggerScheduledBeat(pulseEvents[beatMapNextIdx]);
     beatMapNextIdx++;
   }
+  tickMRBeatMapEvents(t);
 }
 
 function triggerScheduledBeat(beat) {

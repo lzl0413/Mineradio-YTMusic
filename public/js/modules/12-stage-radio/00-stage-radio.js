@@ -146,6 +146,10 @@ var STAGE_RADIO_EFFECTS = [
       this.smooth = (this.smooth || 0) * 0.8 + e * 0.2;
       root.style.setProperty('--sr-bass', Math.min(1, this.smooth * 1.4).toFixed(3));
 
+      // With the shared beat clock, kicks arrive through MRBeatBus. Keep the
+      // old detector only as a fallback when the bus is unavailable.
+      if (window.MRBeatBus) return;
+
       // —— 鼓点抓取（低音起音检测）——
       // 1. 低音通量要高过「最近约 1 秒的平均 + 几倍波动」（门槛自动跟着歌曲变）
       // 2. 要是一个尖峰：上一帧还在升、这一帧开始降，才算那一下（不会一个鼓点算两次）
@@ -221,6 +225,12 @@ var STAGE_RADIO_EFFECTS = [
             { duration: 380, easing: 'ease-out' });
         }
       }
+    },
+    onExternalKick: function (root, k) {
+      if (!STAGE_RADIO_CFG.beat) return;
+      k = Math.max(0, Math.min(1, Number(k) || 0.55));
+      if (STAGE_RADIO_CFG.wave) stageRadioSpawnWave(root, k);
+      this.onKick(k, root, performance.now());
     },
   },
 ];
@@ -391,6 +401,58 @@ var stageRadio = {
   switchTimer: 0,
   idleTimer: 0,
 };
+
+// ---------- MR BeatClock consumer ----------
+// Stage Radio no longer runs its own heavy-kick detector. The offline beatmap
+// and the realtime engine emit events; we queue them against the audio clock,
+// then drain in the normal RAF so CSS animations start on the beat.
+var stageRadioBeatQueue = [];
+var stageRadioBeatLastAudio = -1;
+var stageRadioBeatMapRef = null;
+
+function stageRadioQueueBeat(detail) {
+  if (!stageRadio.open || !STAGE_RADIO_CFG.beat || !detail) return;
+  var nowAudio = audio ? (Number(audio.currentTime) || 0) : 0;
+  var beatTime = Number(detail.time);
+  if (!isFinite(beatTime)) beatTime = nowAudio;
+  var delayMs = Math.max(0, (beatTime - nowAudio) * 1000);
+  if (delayMs > 300 || beatTime < nowAudio - 0.15) return;
+  var kickRatio = Number(STAGE_RADIO_CFG.kickRatio);
+  if (!isFinite(kickRatio)) kickRatio = 1.5;
+  var sensitivity = Math.max(0.2, Math.min(1, 2.1 - kickRatio));
+  var minBeatGap = 0.13 - sensitivity * 0.07;
+  if (stageRadioBeatLastAudio >= 0 && beatTime - stageRadioBeatLastAudio < minBeatGap) return;
+  stageRadioBeatLastAudio = beatTime;
+  var strength = Number(detail.strength);
+  if (!isFinite(strength)) strength = 0.55;
+  stageRadioBeatQueue.push({
+    at: performance.now() + Math.min(240, delayMs),
+    audioTime: beatTime,
+    k: Math.max(0, Math.min(1, strength))
+  });
+  if (stageRadioBeatQueue.length > 24) stageRadioBeatQueue.splice(0, stageRadioBeatQueue.length - 24);
+}
+
+function stageRadioDrainBeats(root) {
+  if (!stageRadioBeatQueue.length) return;
+  var now = performance.now();
+  var pending = [];
+  for (var i = 0; i < stageRadioBeatQueue.length; i++) {
+    var item = stageRadioBeatQueue[i];
+    if (item.at > now) { pending.push(item); continue; }
+    if (audio && Math.abs((Number(audio.currentTime) || 0) - item.audioTime) > 0.35) continue;
+    var fx = STAGE_RADIO_EFFECTS[0];
+    if (fx && typeof fx.onExternalKick === 'function') {
+      try { fx.onExternalKick(root, item.k); } catch (e) { console.warn('[StageRadio] external beat', e); }
+    }
+  }
+  stageRadioBeatQueue = pending;
+}
+
+if (window.MRBeatBus && typeof window.MRBeatBus.addEventListener === 'function') {
+  window.MRBeatBus.addEventListener('beat', function (e) { stageRadioQueueBeat(e.detail); });
+}
+
 
 function stageRadioIsLite() {
   var lite = STAGE_RADIO_CFG.lite;
@@ -865,6 +927,9 @@ function stageRadioSetTitleName(name) {
 function stageRadioOnSong(song) {
   var root = stageRadio.root;
   stageRadio.songKey = stageRadioSongKey(song);
+  stageRadioBeatQueue = [];
+  stageRadioBeatLastAudio = -1;
+  stageRadioBeatMapRef = (typeof currentBeatMap !== 'undefined') ? currentBeatMap : null;
   var url = stageRadioCoverUrl(song);
   // 切歌时封面和背景（时间都在 STAGE_RADIO_CFG 里）：
   //   一切歌（或歌曲快放完时）：旧封面渐隐 1.6 秒，背景稍微变暗、镜头慢慢推近，背景颜色开始 4.5 秒渐变
@@ -1116,6 +1181,13 @@ function stageRadioFrame() {
   stageRadioUpdateKaraoke(t);
 
   var state = { song: song, time: t, paused: paused, lineIndex: stageRadio.curIndex, lines: stageRadio.lines || [] };
+  var beatMapNow = (typeof currentBeatMap !== 'undefined') ? currentBeatMap : null;
+  if (beatMapNow !== stageRadioBeatMapRef) {
+    stageRadioBeatMapRef = beatMapNow;
+    stageRadioBeatQueue = [];
+    stageRadioBeatLastAudio = -1;
+  }
+  stageRadioDrainBeats(root);
   STAGE_RADIO_EFFECTS.forEach(function (fxItem) {
     if (typeof fxItem.frame !== 'function' || !stageRadioEffectOn(fxItem)) return;
     try { fxItem.frame(state, root); } catch (e) { console.warn('[StageRadio] effect frame', fxItem.name, e); }
@@ -1132,6 +1204,9 @@ function openStageRadio() {
   stageRadio.songKey = '';
   stageRadio.justOpened = true;
   stageRadio.linesRef = null;
+  stageRadioBeatQueue = [];
+  stageRadioBeatLastAudio = -1;
+  stageRadioBeatMapRef = (typeof currentBeatMap !== 'undefined') ? currentBeatMap : null;
   // 从 Home 打开 Stage Radio：先把 Home 关掉（之后在 Stage Radio 里点 Home 才会叠在上面）
   if (document.body.classList.contains('empty-home-active') && typeof dismissHomePage === 'function') {
     try { dismissHomePage(); } catch (_) {}
@@ -1151,6 +1226,8 @@ function closeStageRadio() {
   var root = stageRadio.root;
   if (!root || !stageRadio.open) return;
   stageRadio.open = false;
+  stageRadioBeatQueue = [];
+  stageRadioBeatLastAudio = -1;
   document.body.classList.remove('sr-open', 'sr-ui-idle');
   document.removeEventListener('mousemove', stageRadio.onDocMove);
   document.removeEventListener('mouseout', stageRadio.onDocLeave);

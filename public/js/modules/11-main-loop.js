@@ -407,6 +407,18 @@ function animate() {
 
     var realtimeBeat = processRealtimeBeatEngine(audioStepDt);
     if (realtimeBeat && realtimeBeat.hit) {
+      var mrBeatMapReady = !!(currentBeatMap && ((currentBeatMap.beats && currentBeatMap.beats.length) || (currentBeatMap.kicks && currentBeatMap.kicks.length)));
+      if (!mrBeatMapReady && typeof emitMRBeatEvent === 'function') {
+        emitMRBeatEvent({
+          time: audio.currentTime || realtimeBeat.time || 0,
+          strength: Math.max(0, Math.min(1, realtimeBeat.strength || 0)),
+          impact: Math.max(0, Math.min(1, realtimeBeat.confidence || 0)),
+          confidence: Math.max(0, Math.min(1, realtimeBeat.confidence || 0)),
+          source: 'live',
+          kind: 'kick',
+          tempoAssist: !!realtimeBeat.tempoAssist
+        });
+      }
       var dj = djMode.active;
       var djMapCoversCurrentTime = !dj || !currentDjBeatMap || !currentDjBeatMap.partialUntilSec || !audio || (audio.currentTime || 0) <= currentDjBeatMap.partialUntilSec - 1.25;
       var djBeatMapReadyForCamera = dj && currentDjBeatMap && currentDjBeatMap.cameraBeats && currentDjBeatMap.cameraBeats.length >= 4 && djMapCoversCurrentTime;
