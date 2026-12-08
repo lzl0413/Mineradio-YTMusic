@@ -18795,3 +18795,13 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   border-color: rgba(255, 255, 255, .10);
   color: rgba(255, 255, 255, .42)
 }
+
+/* Stage Radio is selectable from the visual preset grid, while the original SR button remains. */
+.preset-card-stage-radio {
+  --preset-accent: #ff6b7a;
+  --preset-accent-2: #8fd8ff
+}
+
+.preset-card-stage-radio .pc-icon {
+  color: #ffd7dc
+}

@@ -23,13 +23,32 @@ function buildPresetGrid() {
       '<div class="pc-name">' + name + '</div>' +
       '<div class="pc-desc">' + desc + '</div>' +
       '</div>';
-  }).join('');
+  }).join('') + '<div class="preset-card preset-card-stage-radio" data-preset="stage-radio" onclick="toggleStageRadioPreset()" title="Stage Radio 视觉预设">' +
+    '<div class="pc-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20h8M12 17v3"/><circle cx="12" cy="11" r="2.6"/><path d="M6.8 11a5.2 5.2 0 0 1 10.4 0"/></svg></div>' +
+    '<div class="pc-name">Stage Radio</div>' +
+    '<div class="pc-desc">Cinema / Ripple</div>' +
+    '</div>';
   refreshPresetGrid();
 }
 function refreshPresetGrid() {
+  var srOpen = !!(typeof stageRadio !== 'undefined' && stageRadio && stageRadio.open);
   document.querySelectorAll('.preset-card').forEach(function (el) {
-    el.classList.toggle('active', Number(el.dataset.preset) === fx.preset);
+    if (el.dataset.preset === 'stage-radio') {
+      el.classList.toggle('active', srOpen);
+    } else {
+      el.classList.toggle('active', !srOpen && Number(el.dataset.preset) === fx.preset);
+    }
   });
+}
+function toggleStageRadioPreset() {
+  if (typeof stageRadio !== 'undefined' && stageRadio && stageRadio.open) {
+    if (typeof closeStageRadio === 'function') closeStageRadio();
+    return;
+  }
+  if (typeof openStageRadio === 'function') {
+    openStageRadio();
+    if (typeof showToast === 'function') showToast('视觉预设: Stage Radio');
+  }
 }
 function triggerPresetParticleTransition(fromPreset, toPreset) {
   presetTransition.active = true;
@@ -70,6 +89,9 @@ function tickPresetTransition() {
 }
 function setPreset(p, opts) {
   opts = opts || {};
+  if (typeof stageRadio !== 'undefined' && stageRadio && stageRadio.open && typeof closeStageRadio === 'function') {
+    closeStageRadio();
+  }
   p = Math.max(0, Math.min(presetMeta.length - 1, Number(p) || 0));
   var prev = fx.preset;
   var changed = prev !== p;

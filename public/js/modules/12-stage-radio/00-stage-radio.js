@@ -1130,6 +1130,7 @@ function openStageRadio() {
   if (stageRadio.open) return;
   stageRadio.open = true;
   stageRadio.songKey = '';
+  if (typeof refreshPresetGrid === 'function') refreshPresetGrid();
   stageRadio.justOpened = true;
   stageRadio.linesRef = null;
   // 从 Home 打开 Stage Radio：先把 Home 关掉（之后在 Stage Radio 里点 Home 才会叠在上面）
@@ -1151,6 +1152,7 @@ function closeStageRadio() {
   var root = stageRadio.root;
   if (!root || !stageRadio.open) return;
   stageRadio.open = false;
+  if (typeof refreshPresetGrid === 'function') refreshPresetGrid();
   document.body.classList.remove('sr-open', 'sr-ui-idle');
   document.removeEventListener('mousemove', stageRadio.onDocMove);
   document.removeEventListener('mouseout', stageRadio.onDocLeave);
