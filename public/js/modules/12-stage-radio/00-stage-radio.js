@@ -22,9 +22,19 @@ var STAGE_RADIO_CFG = {
   titleCard: true,    // 切歌时显示片名字幕卡
   titleStay: 5000,    // 字幕卡完全出场后再停留多久（毫秒），之后渐隐
   titleHold: 1800,    // 字幕卡出现后多久放出新歌词（毫秒）
-  xfade: 3000,        // 切歌时封面过渡多久（毫秒）：先变模糊 → 换颜色 → 再变清楚
-  xfadeSettle: 750,  // 切歌后至少等多久才开始过渡（毫秒）：躲开载新歌那一阵忙，过渡不卡
-  bgXfade: 6000,      // 切歌时背景过渡多久（毫秒），和 CSS 里 --sr-bg-xfade 一致
+  // —— 切歌时封面 / 背景（封面：渐隐 → 空档 → 渐显） ——
+  coverDelay: 2500,   // 新封面最早在新歌开始后多久才渐显（毫秒）
+  endFade: 1600,      // 歌曲还剩多久时，封面就先渐隐（毫秒）：歌放完时刚好隐去
+  endLyrics: 2600,    // 歌曲还剩多久时，歌词开始退场（毫秒）：和入场同一个效果倒着播
+  noteFull: 3,        // 第一句开唱前几秒，音符刚好装满，然后亮一下「叮」、渐隐（秒）
+  introLead: 2,       // 第一句开唱前几秒，歌词浮上来（秒）；在这之前显示音符
+  noteAfterArt: 500,  // 封面开始渐显后多久，音符也开始渐显（毫秒）
+  lyricsAfterArt: 1200, // 新封面开始渐显后多久，才放出新歌词（毫秒）：封面出来了歌词才出来
+  coverOut: 1600,     // 封面渐隐多久（毫秒），和 CSS 里 .sr-art-out 一致
+  minHide: 1200,      // 渐隐完后封面至少空着多久（毫秒）
+  maxWait: 6000,      // 渐隐完后最多等多久（新封面还没载好也直接渐显）
+  coverIn: 2400,      // 封面渐显多久（毫秒），和 CSS 里 .sr-art-in 一致
+  bgXfade: 4500,      // 背景旧颜色渐变成新颜色多久（毫秒），和 CSS 里 --sr-bg-xfade 一致
   bgSize: 64,         // 背景取色画布大小，越小越省
   bgBlur: 9,          // 背景画布上的模糊（像素，作用在 64×64 小图上，很省）
   idleHide: 2500,     // 鼠标不动多久后隐藏光标和关闭按钮（毫秒）
@@ -424,6 +434,35 @@ function stageRadioBuild() {
   stageRadio.art = stageRadioEl('div', 'sr-art', artBox);
   var lyrics = stageRadioEl('div', 'sr-lyrics', stageEl);
   stageRadio.col = stageRadioEl('div', 'sr-lyrics-col', lyrics);
+  // 前奏音符（和 YouTube Music 一样）：第一句开唱前 5 秒才换成歌词
+  var note = stageRadioEl('div', 'sr-note', lyrics);
+  // 像往玻璃杯里倒发光的液体：淡淡的空音符里，液面带着小波浪从下往上涨，前奏快完时刚好装满
+  //   液体越往下越带封面的颜色、越靠近液面越亮；液面有一条发亮的波浪线；里面有小气泡往上冒
+  var WAVE = 'M-24 0 Q-21 -0.9 -18 0 T-12 0 T-6 0 T0 0 T6 0 T12 0 T18 0 T24 0 T30 0 T36 0';
+  var bubbles = '';
+  for (var bi = 0; bi < 7; bi++) bubbles += '<circle class="sr-note-bubble" r="0" cx="12" cy="30"/>';
+  note.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<defs>' +
+      '<clipPath id="sr-note-clip"><path class="sr-note-water" d="' + WAVE + ' V30 H-24 Z" transform="translate(0 22)"/></clipPath>' +
+      '<clipPath id="sr-note-shape"><text x="12" y="12"></text></clipPath>' +
+      '<linearGradient id="sr-note-liquid" gradientUnits="userSpaceOnUse" x1="0" y1="22" x2="0" y2="4">' +
+        '<stop offset="0" class="sr-liq-deep"/><stop offset="0.55" class="sr-liq-mid"/><stop offset="1" class="sr-liq-top"/>' +
+      '</linearGradient>' +
+    '</defs>' +
+    '<text class="sr-note-empty" x="12" y="12"></text>' +
+    '<text class="sr-note-full" x="12" y="12" clip-path="url(#sr-note-clip)" fill="url(#sr-note-liquid)"></text>' +
+    '<g clip-path="url(#sr-note-shape)">' +
+      '<g clip-path="url(#sr-note-clip)">' + bubbles + '</g>' +
+      '<path class="sr-note-surface-glow" d="' + WAVE + '" transform="translate(0 22)"/>' +
+      '<path class="sr-note-surface" d="' + WAVE + '" transform="translate(0 22)"/>' +
+    '</g></svg>';
+  stageRadio.noteWater = note.querySelector('.sr-note-water');
+  stageRadio.noteSurfaces = note.querySelectorAll('.sr-note-surface, .sr-note-surface-glow');
+  stageRadio.noteGrad = note.querySelector('#sr-note-liquid');
+  stageRadio.noteBubbles = Array.prototype.map.call(note.querySelectorAll('.sr-note-bubble'), function (el, i) {
+    return { el: el, x: 0.15 + Math.random() * 0.7, speed: 0.12 + Math.random() * 0.14, phase: Math.random(), r: 0.14 + Math.random() * 0.16, wob: Math.random() * 6.28 };
+  });
+  stageRadio.noteTexts = note.querySelectorAll('text');
 
   var fx = stageRadioEl('div', 'sr-fx', root);
   stageRadioEl('div', 'sr-grain', fx);
@@ -784,43 +823,17 @@ function stageRadioSetArt(url, fallback, ready) {
     img.onload = function () {
       if (stageRadio.artToken !== token) return;
       // 直接把载好的这张图放进封面框（不用 CSS 背景图，避免和背景取色那次读取互相干扰）
-      // 切歌（共 3 秒，和背景同时开始），三步互相重叠、一步接着一步，中间不会停顿：
-      //   1. 旧封面慢慢变模糊，糊到像背景那样（0 ~ 50%）
-      //   2. 还在继续糊的时候，颜色就开始慢慢变成新封面（30% ~ 75%）
-      //   3. 颜色快换完时，新封面开始慢慢变清楚（55% ~ 100%）
-      // 每一步都用柔和的正弦曲线（开头和结尾都很慢），不放大，封面大小全程不变
+      // 换图本身是一瞬间的事：渐隐 / 渐显由 stageRadioOnSong 控制整个封面框来做
       img.className = 'sr-art-img';
       img.alt = '';
-      // 先在后台把图片解码好，动画开始时就不会卡一下
+      // 先在后台把图片解码好，换上去时就不会卡一下
       var decoded = img.decode ? img.decode().catch(function () {}) : Promise.resolve();
       decoded.then(function () { if (stageRadio.artToken === token) ready(commitArt); });
-      function commitArt() {
+      function commitArt(fadeIn) {
         if (stageRadio.artToken !== token) return;
-        var olds = Array.prototype.slice.call(art.children);
-        var D = STAGE_RADIO_CFG.xfade;
-        var B = 'blur(40px)';
-        var ease = 'cubic-bezier(0.37, 0, 0.63, 1)';
-        function step(el, keys, from, to) {
-          return el.animate(keys, { delay: D * from, duration: D * (to - from), easing: ease, fill: 'both' });
-        }
+        while (art.firstChild) art.removeChild(art.firstChild);
         art.appendChild(img);
-        if (!olds.length) {
-          // 第一次打开：没有旧封面，直接从模糊慢慢浮现、变清楚
-          step(img, [{ opacity: 0 }, { opacity: 1 }], 0, 0.45);
-          step(img, [{ filter: B }, { filter: 'blur(0px)' }], 0.25, 0.9);
-          return;
-        }
-        olds.forEach(function (o) {
-          // 连续切歌时，从它现在的样子接着变，不会跳回清楚
-          o.getAnimations().forEach(function (a) { try { a.commitStyles(); } catch (_) {} a.cancel(); });
-          step(o, [{ filter: B }], 0, 0.5);
-          step(o, [{ opacity: 0 }], 0.3, 0.75);
-        });
-        step(img, [{ opacity: 0 }, { opacity: 1 }], 0.3, 0.75);
-        step(img, [{ filter: B }, { filter: 'blur(0px)' }], 0.55, 1);
-        setTimeout(function () {
-          olds.forEach(function (o) { if (o.parentNode === art) art.removeChild(o); });
-        }, STAGE_RADIO_CFG.xfade + 150);
+        if (fadeIn) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: STAGE_RADIO_CFG.coverIn, easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)' });
       }
     };
     img.onerror = function () { i++; setTimeout(attempt, 600); };
@@ -853,31 +866,78 @@ function stageRadioOnSong(song) {
   var root = stageRadio.root;
   stageRadio.songKey = stageRadioSongKey(song);
   var url = stageRadioCoverUrl(song);
-  // 封面和背景各自先载好，两个都准备好了才在同一帧一起开始渐变（最多等 2.5 秒）
+  // 切歌时封面和背景（时间都在 STAGE_RADIO_CFG 里）：
+  //   一切歌（或歌曲快放完时）：旧封面渐隐 1.6 秒，背景稍微变暗、镜头慢慢推近，背景颜色开始 4.5 秒渐变
+  //   渐隐完：至少空 1.2 秒，等新封面载好（最多等 6 秒），且新歌至少已经播了 2.5 秒
+  //   然后：封面渐显 2.4 秒，背景 3 秒亮回来、镜头慢慢拉远
+  var C = STAGE_RADIO_CFG;
   var xToken = (stageRadio.xfadeToken || 0) + 1;
   stageRadio.xfadeToken = xToken;
-  var waiting = 2, commits = [], fired = false, started = false;
-  // 切歌后头 0.7 秒左右播放器在忙着载新歌（画面容易卡），过渡等这一阵忙完再开始，全程才顺
+  clearTimeout(stageRadio.artTimer);
+  stageRadio.endingOut = '';
+  stageRadio.lyricsLeaving = '';
+  stageRadioPickNote();
+  // 音符等封面开始渐显 0.5 秒后，也跟着慢慢渐显
+  clearTimeout(stageRadio.noteTimer);
+  root.classList.add('sr-note-wait');
+  function noteLater(ms) {
+    clearTimeout(stageRadio.noteTimer);
+    stageRadio.noteTimer = setTimeout(function () { if (live()) root.classList.remove('sr-note-wait'); }, ms);
+  }
   var switchAt = performance.now();
-  function fire() {
-    if (fired) return;
-    fired = true;
-    var wait = Math.max(0, STAGE_RADIO_CFG.xfadeSettle - (performance.now() - switchAt));
-    setTimeout(function () {
-      requestAnimationFrame(function () { started = true; commits.forEach(function (fn) { fn(); }); commits = []; });
-    }, wait);
+  function live() { return stageRadio.xfadeToken === xToken; }
+  // 刚打开 Stage Radio / 还没有封面：不等、不渐隐，直接显示
+  var instant = stageRadio.justOpened || !stageRadio.art || !stageRadio.art.firstChild;
+  stageRadio.justOpened = false;
+  if (instant) root.classList.remove('sr-art-out', 'sr-art-in');
+  var sameArt = url && url === stageRadio.artUrl;
+  stageRadio.artUrl = url;
+  var artCommit = null, artDone = false, bgCommit = null, outAt = 0, entered = false;
+  function startBg() { if (bgCommit && (instant || outAt)) { var fn = bgCommit; bgCommit = null; fn(); } }
+  function onArt(commit) {
+    if (!live()) return;
+    artDone = true; artCommit = commit;
+    if (instant) { if (commit) commit(true); artCommit = null; }
+    else if (entered && commit) { commit(true); artCommit = null; }   // 等太久才载好：直接淡入新图
   }
-  function ready(commit) {
-    if (stageRadio.xfadeToken !== xToken) return;
-    if (fired) { if (commit) { if (started) requestAnimationFrame(commit); else commits.push(commit); } return; }   // 太晚到的那个：还没开始就一起开始，已经开始了就直接开始
-    if (commit) commits.push(commit);
-    if (--waiting <= 0) fire();
+  function onBg(commit) { if (!live()) return; bgCommit = commit; startBg(); }
+  function enter() {
+    entered = true;
+    if (artCommit) { artCommit(false); artCommit = null; }   // 封面框还是透明的时候换图
+    root.classList.remove('sr-art-out');
+    root.classList.add('sr-art-in');
+    stageRadio.artTimer = setTimeout(function () { if (live()) root.classList.remove('sr-art-in'); }, C.coverIn + 200);
+    // 封面出来了，歌词才出来
+    clearTimeout(stageRadio.switchTimer);
+    stageRadio.switchTimer = setTimeout(function () { if (live()) showLyrics(); }, C.lyricsAfterArt);
+    noteLater(C.noteAfterArt);
   }
-  setTimeout(function () { if (stageRadio.xfadeToken === xToken) fire(); }, 2500);
-  stageRadioSetArt(url, song && song.cover, ready);
+  function waitIn() {
+    if (!live()) return;
+    var t = performance.now() - outAt - C.coverOut;
+    if ((t >= C.minHide && artDone && performance.now() - switchAt >= C.coverDelay) || t >= C.maxWait) { enter(); return; }
+    stageRadio.artTimer = setTimeout(waitIn, 100);
+  }
+  function goOut() {
+    if (!live()) return;
+    root.classList.remove('sr-art-in');
+    // 上一首的封面还没渐显完又切歌：已经是透明的就不用再等
+    outAt = performance.now() - (root.classList.contains('sr-art-out') ? C.coverOut : 0);
+    root.classList.add('sr-art-out');
+    startBg();
+    waitIn();
+  }
+  if (!instant && !sameArt) goOut();
+  else if (!instant) {
+    // 封面一样：不用换图；如果快放完时已经隐去了，就照样等一下再渐显回来
+    artDone = true;
+    if (root.classList.contains('sr-art-out')) { outAt = performance.now() - C.coverOut; waitIn(); }
+    else outAt = performance.now();
+  }
+  if (!sameArt || instant) stageRadioSetArt(url, song && song.cover, onArt);
   // 自定义封面就用它本身；平台封面则换成小尺寸的网址
   var bgUrl = (song && song.cover && typeof coverUrlWithSize === 'function' && url === coverUrlWithSize(song.cover, 1200)) ? coverUrlWithSize(song.cover, 300) : url;
-  stageRadioPaintBackground(bgUrl && bgUrl !== url ? bgUrl : url, ready);
+  stageRadioPaintBackground(bgUrl && bgUrl !== url ? bgUrl : url, onBg);
   stageRadioSetTitleName(song ? (song.name || song.title || '') : '');
   stageRadio.titleArtist.textContent = song ? (song.artist || '') : '';
 
@@ -894,16 +954,19 @@ function stageRadioOnSong(song) {
     var shownAt = (0.7 + Math.min(chars, 40) * 0.055 + 1.4) * 1000;
     stageRadio.titleTimer = setTimeout(function () { root.classList.remove('sr-titlecard'); }, shownAt + STAGE_RADIO_CFG.titleStay);
   }
-  stageRadio.switchTimer = setTimeout(function () {
+  function showLyrics() {
     stageRadioRenderLines();
-    root.classList.remove('sr-switching');
+    root.classList.remove('sr-switching', 'sr-leaving');
     // 新歌词一句一句浮起来（和 YouTube 版最新的入场一样）
     root.classList.remove('sr-entering');
     void root.offsetWidth;
     root.classList.add('sr-entering');
     clearTimeout(stageRadio.enterTimer);
     stageRadio.enterTimer = setTimeout(function () { root.classList.remove('sr-entering'); }, 3400);
-  }, STAGE_RADIO_CFG.titleCard ? STAGE_RADIO_CFG.titleHold : 600);
+  }
+  // 封面要渐隐再渐显时，歌词等封面出来再放（在 enter() 里）；封面不换时照旧等字幕卡
+  if (!root.classList.contains('sr-art-out')) noteLater(C.noteAfterArt);
+  if (!root.classList.contains('sr-art-out') || entered) stageRadio.switchTimer = setTimeout(showLyrics, STAGE_RADIO_CFG.titleCard ? STAGE_RADIO_CFG.titleHold : 600);
 
   STAGE_RADIO_EFFECTS.forEach(function (fxItem) {
     try { if (typeof fxItem.onSong === 'function') fxItem.onSong(song, root); } catch (e) { console.warn('[StageRadio] effect onSong', fxItem.name, e); }
@@ -914,12 +977,131 @@ function stageRadioEffectOn(fxItem) {
   return typeof fxItem.enabled === 'function' ? fxItem.enabled() : fxItem.enabled !== false;
 }
 
+// 歌曲快放完时，封面先渐隐（背景也稍微变暗），下一首开始后再渐显新封面
+function stageRadioCheckEnding(root) {
+  if (!audio || !stageRadio.art || !stageRadio.art.firstChild) return;
+  var d = Number(audio.duration), t = Number(audio.currentTime) || 0;
+  var left = isFinite(d) && d > 10 ? (d - t) * 1000 : Infinity;
+  var C = STAGE_RADIO_CFG;
+  if (!stageRadio.lyricsLeaving) {
+    if (left <= C.endLyrics && !audio.paused && !root.classList.contains('sr-switching')) {
+      stageRadio.lyricsLeaving = stageRadio.songKey;
+      root.classList.remove('sr-entering');
+      root.classList.add('sr-leaving');
+    }
+  } else if (stageRadio.lyricsLeaving === stageRadio.songKey && left > C.endLyrics + 1000) {
+    stageRadio.lyricsLeaving = '';
+    root.classList.remove('sr-leaving');
+    root.classList.remove('sr-entering');
+    void root.offsetWidth;
+    root.classList.add('sr-entering');
+    clearTimeout(stageRadio.enterTimer);
+    stageRadio.enterTimer = setTimeout(function () { root.classList.remove('sr-entering'); }, 3400);
+  }
+  if (!stageRadio.endingOut) {
+    if (left <= C.endFade && !audio.paused && !root.classList.contains('sr-art-out')) {
+      stageRadio.endingOut = stageRadio.songKey;
+      root.classList.remove('sr-art-in');
+      root.classList.add('sr-art-out');
+    }
+  } else if (stageRadio.endingOut === stageRadio.songKey && left > C.endFade + 1000) {
+    // 往回拖了进度 / 单曲循环：把封面渐显回来
+    stageRadio.endingOut = '';
+    root.classList.remove('sr-art-out');
+    root.classList.add('sr-art-in');
+    clearTimeout(stageRadio.artTimer);
+    stageRadio.artTimer = setTimeout(function () { root.classList.remove('sr-art-in'); }, C.coverIn + 200);
+  }
+}
+
+// 前奏：离第一句开唱还早时，歌词先藏起来，只显示一个慢慢呼吸的音符；
+// 开唱前 5 秒，音符淡出，歌词用入场效果一句一句浮上来
+// 每首歌随机用一个音符：♪ ♫ 𝄞
+var STAGE_RADIO_NOTES = ['♪', '♫', '𝄞'];
+var STAGE_RADIO_NOTE_FONT = '"Segoe UI Symbol", "Noto Music", "Segoe UI Emoji", serif';
+function stageRadioPickNote() {
+  var texts = stageRadio.noteTexts;
+  if (!texts) return;
+  var g = STAGE_RADIO_NOTES[Math.floor(Math.random() * STAGE_RADIO_NOTES.length)];
+  // 量出这个音符真正有颜色的部分有多高：太高（像 𝄞）就缩小，整个放进 24×24 的正中间，不会被切掉；
+  // 水位也按它真正的上下边来涨
+  var a = 14, d = 2;
+  try {
+    var c = stageRadioPickNote.ctx || (stageRadioPickNote.ctx = document.createElement('canvas').getContext('2d'));
+    c.font = '400 20px ' + STAGE_RADIO_NOTE_FONT;
+    var m = c.measureText(g);
+    if (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0) { a = m.actualBoundingBoxAscent; d = m.actualBoundingBoxDescent; }
+  } catch (_) {}
+  var k = Math.min(1, 20 / (a + d));
+  var half = (a + d) * k / 2;
+  texts.forEach(function (el) {
+    el.textContent = g;
+    el.setAttribute('font-size', (20 * k).toFixed(2));
+    el.setAttribute('y', (12 + (a - d) * k / 2).toFixed(2));
+  });
+  stageRadio.noteBox = { top: 12 - half, bottom: 12 + half };
+  stageRadio.noteGlyph = { g: g, size: 20 * k, y: 12 + (a - d) * k / 2 };
+}
+
+function stageRadioUpdateIntro(root, t) {
+  // 用这首歌最新的歌词来算第一句什么时候唱（切歌时屏幕上的歌词还没换，不能用那份）
+  var cache = stageRadio.firstLine || (stageRadio.firstLine = {});
+  if (cache.ref !== lyricsLines || cache.len !== (lyricsLines ? lyricsLines.length : 0)) {
+    var u = [];
+    try { u = stageRadioUsableLines(); } catch (_) {}
+    cache.ref = lyricsLines;
+    cache.len = lyricsLines ? lyricsLines.length : 0;
+    cache.t = u.length && !u[0].fallback ? Number(u[0].t) : NaN;
+  }
+  var first = cache.t;
+  var intro = isFinite(first) && t < first - STAGE_RADIO_CFG.introLead;
+  if (intro && stageRadio.noteWater) {
+    // 水位 = 前奏已经过了多少（0 ~ 1）；水面左右慢慢流动
+    var p = Math.max(0, Math.min(1, t / Math.max(0.5, first - STAGE_RADIO_CFG.noteFull)));
+    var nb = stageRadio.noteBox || { top: 2, bottom: 22 };
+    var y = nb.bottom + 0.6 - p * (nb.bottom - nb.top + 1.6);   // 多涨一点点，满的时候波浪也盖过顶
+    var now = performance.now() / 1000;
+    var x = -((now * 4) % 12);
+    var tf = 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ')';
+    stageRadio.noteWater.setAttribute('transform', tf);
+    stageRadio.noteSurfaces.forEach(function (el) { el.setAttribute('transform', tf); });
+    // 颜色跟着液面走：液面最亮，往下越来越带封面的颜色
+    stageRadio.noteGrad.setAttribute('y1', nb.bottom.toFixed(2));
+    stageRadio.noteGrad.setAttribute('y2', Math.min(y, nb.bottom - 1).toFixed(2));
+    // 小气泡：从底部慢慢往上冒，到液面就消失（被液体的形状裁掉），左右轻轻晃
+    var span = nb.bottom - nb.top;
+    stageRadio.noteBubbles.forEach(function (b) {
+      var k = (now * b.speed + b.phase) % 1;
+      var by = nb.bottom - k * span;
+      var bx = 12 + (b.x * 24 - 12) * 0.55 + Math.sin(now * 2 + b.wob) * 0.4;
+      b.el.setAttribute('cx', bx.toFixed(2));
+      b.el.setAttribute('cy', by.toFixed(2));
+      b.el.setAttribute('r', (by > y + 0.4 ? b.r : 0).toFixed(2));
+    });
+  }
+  // 装满了：亮一下「叮」，然后慢慢隐去（往回拖进度就收回）
+  var ding = isFinite(first) && t >= first - STAGE_RADIO_CFG.noteFull && t < first - STAGE_RADIO_CFG.introLead + 2;
+  if (ding !== root.classList.contains('sr-note-ding')) {
+    root.classList.toggle('sr-note-ding', ding);
+  }
+  if (intro === root.classList.contains('sr-intro')) return;
+  root.classList.toggle('sr-intro', intro);
+  if (!intro && !root.classList.contains('sr-switching')) {
+    root.classList.remove('sr-entering');
+    void root.offsetWidth;
+    root.classList.add('sr-entering');
+    clearTimeout(stageRadio.enterTimer);
+    stageRadio.enterTimer = setTimeout(function () { root.classList.remove('sr-entering'); }, 3400);
+  }
+}
+
 function stageRadioFrame() {
   stageRadio.raf = 0;
   if (!stageRadio.open) return;
   var root = stageRadio.root;
   var song = typeof currentLyricSong === 'function' ? currentLyricSong() : null;
   if (stageRadioSongKey(song) !== stageRadio.songKey) stageRadioOnSong(song);
+  stageRadioCheckEnding(root);
 
   var len = Array.isArray(lyricsLines) ? lyricsLines.length : 0;
   if (!root.classList.contains('sr-switching') && (lyricsLines !== stageRadio.linesRef || len !== stageRadio.linesLen)) {
@@ -929,6 +1111,7 @@ function stageRadioFrame() {
   var paused = !audio || audio.paused;
   root.classList.toggle('sr-paused', paused);
   var t = stageRadioLyricTime();
+  stageRadioUpdateIntro(root, t);
   stageRadioUpdateLyrics(t);
   stageRadioUpdateKaraoke(t);
 
@@ -947,6 +1130,7 @@ function openStageRadio() {
   if (stageRadio.open) return;
   stageRadio.open = true;
   stageRadio.songKey = '';
+  stageRadio.justOpened = true;
   stageRadio.linesRef = null;
   // 从 Home 打开 Stage Radio：先把 Home 关掉（之后在 Stage Radio 里点 Home 才会叠在上面）
   if (document.body.classList.contains('empty-home-active') && typeof dismissHomePage === 'function') {
