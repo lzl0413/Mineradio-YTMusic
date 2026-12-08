@@ -6225,9 +6225,15 @@ const server = http.createServer(async (req, res) => {
       let result = await handleYtmusicLyric(id, duration);
       const lyricLine = extractFirstLyricLine(result.raw || result.lyric);
       if (name || lyricLine) {
+        const languageRequestName = [name, lyricLine].filter(Boolean).join(' ');
         const usableFallback = (candidate) => {
           const lyric = candidate ? sanitizeLyricForDisplay(candidate.lyric) : '';
-          return !!(lyric && lyricLanguageMatchesRequest(name, artist, lyric));
+          if (!lyric || !lyricLanguageMatchesRequest(languageRequestName, artist, lyric)) return false;
+          if (lyricLine && normalizeLyricMatchLine(lyricLine).length >= 4) {
+            const firstLine = extractFirstLyricLine(lyric);
+            if (!firstLine || lyricLineSimilarity(lyricLine, firstLine) < 0.45) return false;
+          }
+          return true;
         };
         let fallback = null;
         let fallbackSource = '';
