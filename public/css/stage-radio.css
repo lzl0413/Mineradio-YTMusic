@@ -17,10 +17,8 @@
   --sr-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sr-cine: cubic-bezier(0.65, 0, 0.35, 1);
 
-  --sr-bg-xfade: 6s;         /* 切歌时背景颜色过渡多久（封面是 3 秒，在 JS 里） */
-  --sr-xfade: 3s;            /* 切歌时封面和背景一起交叉淡入多久（两者完全同步） */
+  --sr-bg-xfade: 4.5s;       /* 切歌时背景旧颜色渐变成新颜色多久（和 JS 里 bgXfade 一致） */
   --sr-xfade-ease: cubic-bezier(0.37, 0, 0.63, 1);   /* 正弦曲线：开头结尾都很慢，最丝滑 */
-  --sr-bg-fade: var(--sr-xfade);        /* 切歌时背景颜色过渡多久 */
   --sr-particles: 0.7;       /* 背景粒子亮度，0 = 关 */
   --sr-grain: 0.055;         /* 胶片颗粒强度，0 = 关 */
   --sr-vignette: 0.55;       /* 四周暗角强度 */
@@ -106,6 +104,15 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   position: absolute;
   inset: 0;
   /* 背景不动（Apple Music 那样静止的色块），不再漂移 */
+  will-change: opacity, scale;
+  /* 新封面渐显时：背景 3 秒亮回来、镜头 6 秒慢慢拉远 */
+  transition: opacity 3s var(--sr-ease), scale 6s var(--sr-ease);
+}
+/* 切歌（或歌曲快放完）时：背景只稍微暗一点（2.4 秒），镜头 6 秒极慢地推近 */
+#stage-radio.sr-art-out .sr-bg-stage {
+  opacity: 0.8;
+  scale: 1.04;
+  transition: opacity 2.4s ease-in-out, scale 6s var(--sr-ease);
 }
 #stage-radio .sr-bg-pulse {
   position: absolute;
@@ -119,7 +126,7 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   height: 100%;
   scale: 1.35;
   opacity: 0;
-  /* 背景和封面同时开始，用 6 秒慢慢换成新颜色 */
+  /* 一切歌（和封面渐隐同时）就开始，用 4.5 秒慢慢换成新颜色 */
   transition: opacity var(--sr-bg-xfade) var(--sr-xfade-ease);
 }
 #stage-radio .sr-bg canvas.sr-on { opacity: 1; }
@@ -223,6 +230,14 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   /* 封面原图显示，边缘不羽化（和参考图一样） */
   opacity: 1;
   transition: opacity 1.2s var(--sr-ease), scale 1.6s var(--sr-ease);
+}
+/* 切歌：封面渐隐 1.6 秒 → 空着等新封面 → 渐显 2.4 秒（整个封面框连光晕一起） */
+#stage-radio.sr-art-out .sr-art {
+  opacity: 0;
+  transition: opacity 1.6s cubic-bezier(0.4, 0, 0.6, 1);
+}
+#stage-radio.sr-art-in .sr-art {
+  transition: opacity 2.4s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 /* 歌词：一列，整列平移让当前句停在正中间 */
@@ -365,10 +380,12 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
 }
 
 /* 切歌：旧歌词往上飘着淡出；新歌词一句一句从下面浮起来 */
-#stage-radio .sr-lyrics {
-  transition: opacity 1.6s cubic-bezier(0.4, 0, 0.6, 1), translate 1.8s cubic-bezier(0.4, 0, 0.6, 1);
+/* 只藏歌词那一列（前奏音符不受影响，可以跟着封面先出来） */
+#stage-radio.sr-switching .sr-lyrics-col {
+  opacity: 0;
+  translate: 0 -0.8em;
+  transition: transform 0.9s var(--sr-ease), opacity 1.6s cubic-bezier(0.4, 0, 0.6, 1), translate 1.8s cubic-bezier(0.4, 0, 0.6, 1);
 }
-#stage-radio.sr-switching .sr-lyrics { opacity: 0; translate: 0 -0.8em; }
 @keyframes sr-song-in-b      { from { opacity: 0; } }
 @keyframes sr-song-line-in-b { from { opacity: 0; translate: 0 1em; } }
 #stage-radio.sr-entering .sr-lyrics-col { animation: sr-song-in-b 1.8s ease-out backwards; }
@@ -376,6 +393,65 @@ body.ui-autohide:not(.ui-hover-bottom) #bottom-bar {
   animation: sr-song-line-in-b 2.4s var(--sr-ease) backwards;
   animation-delay: calc(0.1s + var(--sr-i, 0) * 0.2s);
 }
+/* 歌曲快结束：用入场同一个效果倒着播 —— 一句一句往下沉、淡掉（从最下面那句开始），整块最后淡出 */
+#stage-radio.sr-leaving .sr-lyrics-col { translate: none; }
+#stage-radio.sr-leaving .sr-lyrics-col { animation: sr-song-in-b 1.8s ease-in 0.6s reverse both; }
+#stage-radio.sr-leaving .sr-line[data-sr] {
+  animation: sr-song-line-in-b 1.6s var(--sr-ease) reverse both;
+  animation-delay: calc((4 - var(--sr-i, 0)) * 0.15s);
+}
+/* 前奏音符：放在当前句的位置，像水倒进杯子一样慢慢装满（JS 控制水位）；离开唱 5 秒时淡出，换成歌词 */
+#stage-radio .sr-note {
+  position: absolute;
+  left: calc(6vw + 6vw);   /* 比歌词开头再往右一些 */
+  top: 50%;
+  width: calc(var(--sr-lyric-size) * 2);
+  height: calc(var(--sr-lyric-size) * 2);
+  translate: 0 -50%;
+  opacity: 0;
+  scale: 0.9;
+  pointer-events: none;
+  /* 渐显：2 秒慢慢浮现，同时从稍小轻轻长到原本大小 */
+  transition: opacity 2s cubic-bezier(0.25, 0.1, 0.25, 1), scale 2.4s var(--sr-ease);
+  /* 亮一点的光晕：白色贴身一圈 + 封面颜色的大光晕 */
+  filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.6)) drop-shadow(0 0 26px rgb(var(--sr-accent) / 0.7));
+}
+#stage-radio .sr-note svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 40% 70%;
+}
+/* 空杯子：淡淡的半透明音符（没有边线）
+   发光液体：越往下越带封面颜色、越靠近液面越亮；液面一条发亮的波浪线；里面小气泡往上冒 */
+#stage-radio .sr-note .sr-note-empty { fill: rgb(255 255 255 / 0.14); }
+#stage-radio .sr-note .sr-liq-deep { stop-color: rgb(var(--sr-accent)); stop-opacity: 0.95; }
+#stage-radio .sr-note .sr-liq-mid  { stop-color: color-mix(in srgb, rgb(var(--sr-accent)) 35%, #fff); }
+#stage-radio .sr-note .sr-liq-top  { stop-color: #fff; }
+#stage-radio .sr-note .sr-note-surface { fill: none; stroke: #fff; stroke-width: 0.55; }
+#stage-radio .sr-note .sr-note-surface-glow { fill: none; stroke: #fff; stroke-width: 2.2; stroke-opacity: 0.55; filter: blur(0.6px); }
+#stage-radio .sr-note .sr-note-bubble { fill: rgb(255 255 255 / 0.7); }
+#stage-radio .sr-note text {
+  font-family: "Segoe UI Symbol", "Noto Music", "Segoe UI Emoji", serif;   /* 大小由 JS 按音符高矮设定 */
+  text-anchor: middle;
+}
+#stage-radio .sr-note svg { overflow: visible; }
+#stage-radio.sr-intro .sr-note { opacity: 1; scale: 1; }
+/* 装满后：微微亮起（0.4 秒），然后慢慢渐隐（共 1.8 秒，柔和的曲线，不缩放、不跳） */
+@keyframes sr-note-ding {
+  0%   { opacity: 1; filter: brightness(1)    drop-shadow(0 0 0 transparent); }
+  22%  { opacity: 1; filter: brightness(1.35) drop-shadow(0 0 4px rgb(255 255 255 / 0.55)); }
+  100% { opacity: 0; filter: brightness(1.15) drop-shadow(0 0 4px rgb(255 255 255 / 0)); }
+}
+#stage-radio.sr-intro.sr-note-wait .sr-note { opacity: 0; scale: 0.9; }   /* 封面开始渐显 0.5 秒后才渐显 */
+#stage-radio.sr-intro .sr-note svg { animation: sr-note-breathe 2.4s ease-in-out infinite alternate; }
+#stage-radio.sr-note-ding .sr-note svg { animation: sr-note-ding 1.8s cubic-bezier(0.37, 0, 0.63, 1) both; }
+@keyframes sr-note-breathe {
+  from { scale: 0.96; }
+  to   { scale: 1.04; }
+}
+#stage-radio.sr-intro .sr-lyrics-col { opacity: 0; }
+#stage-radio.sr-duet .sr-note { left: 50%; translate: -50% -50%; }
 #stage-radio .sr-empty {
   font: 600 max(1.6rem, 2.4vh)/1.4 var(--sr-lyric-font);
   color: rgb(255 255 255 / 0.55);
