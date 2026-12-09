@@ -380,9 +380,12 @@ function renderTopAccountPill(provider, opts) {
   var meta = platformMeta(provider);
   st = st || {};
   var displayName = loggedIn ? ((provider === 'qq' && st.preview) ? '待接入' : providerAccountIdentity(provider, st)) : meta.label;
-  if (provider === 'ytmusic') displayName = 'YT';
+  if (provider === 'ytmusic') {
+    var ytNickname = String(st.nickname || '').replace(/\s+/g, ' ').trim();
+    displayName = ytNickname && !/^(yt music|youtube music)$/i.test(ytNickname) ? ytNickname : 'YT';
+  }
   var vipTag = providerVipBadge(provider, st, '', true);
-  return '<span class="top-account-pill ' + (loggedIn ? 'online' : 'offline') + '" data-account-provider="' + escHtml(provider) + '">' +
+  return '<span class="top-account-pill ' + (loggedIn ? 'online' : 'offline') + '" data-account-provider="' + escHtml(provider) + '" title="' + escHtml(displayName) + '">' +
     '<img src="' + providerAvatarSrc(provider, st) + '" alt="">' +
     '<span class="top-account-name">' + escHtml(displayName) + '</span>' +
     vipTag +

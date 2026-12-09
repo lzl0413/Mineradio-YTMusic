@@ -498,7 +498,25 @@ async function fetchProfile(client) {
   let avatar = '';
   let userId = '';
   let ok = false;
+  // The active-channel endpoint exposes the real YouTube account name/avatar.
+  // getInfo() alone returns an empty WEB_REMIX account page for some cookies.
   try {
+    const accounts = await client.account.getInfo(true);
+    const list = Array.isArray(accounts) ? accounts : [];
+    const item = list.find((entry) => entry && entry.is_selected) || list[0];
+    if (item) {
+      ok = true;
+      name = textOf(item.account_name) || textOf(item.accountName);
+      avatar = textOf(item.avatar) || '';
+      if (!avatar && Array.isArray(item.account_photo) && item.account_photo.length) {
+        avatar = String(item.account_photo[0] && item.account_photo[0].url || '');
+      }
+      const endpoint = item.endpoint || {};
+      const browse = endpoint.browseEndpoint || {};
+      userId = String(browse.browseId || '');
+    }
+  } catch (_) {}
+  if (!name) try {
     const info = await client.account.getInfo();
     ok = true;
     const page = info && info.page;

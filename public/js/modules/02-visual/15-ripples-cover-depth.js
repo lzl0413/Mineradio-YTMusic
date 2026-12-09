@@ -547,8 +547,9 @@ function updateControlTrackInfo(song) {
     else title.textContent = song.name || '';
     if (titleBadges) {
       var sourceTag = typeof songSourceTagHtml === 'function' ? songSourceTagHtml(song, { switcher: true }) : '';
+      var lyricSourceTag = typeof lyricSourceTagHtml === 'function' ? lyricSourceTagHtml(song) : '';
       var vipTag = typeof songVipTagHtml === 'function' ? songVipTagHtml(song) : '';
-      titleBadges.innerHTML = (song && song.name) ? (sourceTag + vipTag) : '';
+      titleBadges.innerHTML = (song && song.name) ? (sourceTag + lyricSourceTag + vipTag) : '';
     }
   }
   if (artist) artist.textContent = song.artist || '';

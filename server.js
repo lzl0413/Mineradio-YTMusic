@@ -6222,6 +6222,8 @@ const server = http.createServer(async (req, res) => {
       if (duration > 0 && duration < 1000) duration *= 1000;
       const name = url.searchParams.get('name') || '';
       const artist = url.searchParams.get('artist') || '';
+      const requestedSourceRaw = String(url.searchParams.get('source') || 'auto').toLowerCase();
+      const requestedSource = ['auto', 'qq', 'netease', 'lrclib', 'ytmusic'].includes(requestedSourceRaw) ? requestedSourceRaw : 'auto';
       let result = await handleYtmusicLyric(id, duration);
       const lyricLine = extractFirstLyricLine(result.raw || result.lyric);
       if (name || lyricLine) {
@@ -6235,17 +6237,20 @@ const server = http.createServer(async (req, res) => {
           }
           return true;
         };
+        const shouldTrySource = (source) => requestedSource === 'auto' || requestedSource === source;
         let fallback = null;
         let fallbackSource = '';
-        const qqFallback = name ? await fetchQQLyricForYtmusic(name, artist, duration).catch((err) => {
-          console.warn('[YtmusicQQFallback]', err && err.message);
-          return null;
-        }) : null;
-        if (usableFallback(qqFallback)) {
-          fallback = qqFallback;
-          fallbackSource = 'qq-fallback';
+        if (requestedSource !== 'ytmusic' && shouldTrySource('qq') && name) {
+          const qqFallback = await fetchQQLyricForYtmusic(name, artist, duration).catch((err) => {
+            console.warn('[YtmusicQQFallback]', err && err.message);
+            return null;
+          });
+          if (usableFallback(qqFallback)) {
+            fallback = qqFallback;
+            fallbackSource = 'qq-fallback';
+          }
         }
-        if (!fallback) {
+        if (requestedSource !== 'ytmusic' && !fallback && shouldTrySource('netease')) {
           const neteaseFallback = await fetchNeteaseLyricForYtmusic(name, artist, lyricLine, duration).catch((err) => {
             console.warn('[YtmusicLyricFallback]', err && err.message);
             return null;
@@ -6255,7 +6260,7 @@ const server = http.createServer(async (req, res) => {
             fallbackSource = 'netease-fallback';
           }
         }
-        if (!fallback) {
+        if (requestedSource !== 'ytmusic' && !fallback && shouldTrySource('lrclib')) {
           const lrclibFallback = await fetchLrclibLyricForYtmusic(name, artist, duration).catch(() => null);
           if (usableFallback(lrclibFallback)) {
             fallback = lrclibFallback;

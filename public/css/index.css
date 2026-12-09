@@ -18805,3 +18805,74 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
 .preset-card-stage-radio .pc-icon {
   color: #ffd7dc
 }
+
+/* Compact top-right account pills; the username is shown when available. */
+#user-btn.multi-account.external-account-pills .top-account-pill {
+  width: auto;
+  min-width: 0;
+  max-width: 152px;
+  height: 36px;
+  gap: 6px;
+  padding: 0 9px 0 4px;
+  border-radius: 18px
+}
+
+#user-btn.multi-account.external-account-pills .top-account-pill img {
+  width: 28px;
+  height: 28px
+}
+
+#user-btn.multi-account.external-account-pills .top-account-name {
+  flex: 0 1 auto;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px
+}
+
+#user-btn.multi-account.external-account-pills .top-account-vip {
+  padding: 1px 4px;
+  font-size: 8px;
+  flex: 0 0 auto
+}
+
+/* Keep the queue and SR controls from touching in fullscreen / DIY layouts. */
+body.diy-mode #controls,
+body.desktop-fullscreen #controls,
+body.immersive-mode #controls {
+  column-gap: clamp(20px, 2.4vw, 34px)
+}
+
+body.diy-mode .control-cluster.transport,
+body.desktop-fullscreen .control-cluster.transport,
+body.immersive-mode .control-cluster.transport {
+  padding-right: 10px
+}
+
+body.diy-mode .control-cluster.modes,
+body.desktop-fullscreen .control-cluster.modes,
+body.immersive-mode .control-cluster.modes {
+  padding-left: 10px
+}
+
+/* Lyric source chip / picker */
+.tag-source.lyric {
+  border-color: rgba(255, 255, 255, .17);
+  color: rgba(255, 255, 255, .72);
+  background: rgba(255, 255, 255, .055)
+}
+
+.lyric-source-chip {
+  cursor: pointer;
+  font-family: inherit
+}
+
+.lyric-source-chip:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, .34)
+}
+
+.lyric-source-switcher {
+  z-index: 79
+}
