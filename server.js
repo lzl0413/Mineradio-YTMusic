@@ -5081,31 +5081,47 @@ async function fetchNeteaseLyricForYtmusic(name, artist, lyricLine, durationMs) 
 // LRCLIB (lrclib.net): free public database of time-synced LRC lyrics.
 // Used when QQ / NetEase have no match, so lyrics still appear line by line
 // instead of YouTube Music's untimed text block.
-async function fetchLrclibLyricForYtmusic(name, artist, durationMs) {
+async function fetchLrclibLyricForYtmusic(name, artist, durationMs, matchLine) {
   const title = String(name || '').trim();
   if (!title) return null;
   const cacheKey = 'lrclib|' + (title + '|' + String(artist || '')).toLowerCase();
   const cached = ytmusicLyricFallbackCache.get(cacheKey);
   if (cached && Date.now() - cached.at < YTMUSIC_LYRIC_FALLBACK_TTL_MS) return cached.value;
   const durationSec = durationMs > 0 ? Math.round(durationMs / 1000) : 0;
-  const query = new URLSearchParams({ track_name: title });
-  if (artist) query.set('artist_name', String(artist).trim());
   let value = null;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    let list = [];
-    try {
-      const response = await fetch('https://lrclib.net/api/search?' + query.toString(), {
-        headers: { 'user-agent': 'Mineradio-YTMusic (personal desktop player)' },
-        signal: controller.signal,
-      });
-      if (response.ok) list = await response.json();
-    } finally {
-      clearTimeout(timer);
+    async function searchLrclib(query) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch('https://lrclib.net/api/search?' + query.toString(), {
+          headers: { 'user-agent': 'Mineradio-YTMusic (personal desktop player)' },
+          signal: controller.signal,
+        });
+        return response.ok ? await response.json() : [];
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    const query = new URLSearchParams({ track_name: title });
+    if (artist) query.set('artist_name', String(artist).trim());
+    let list = await searchLrclib(query);
+    // LRCLIB stores simplified Chinese names (周杰伦), while YouTube may
+    // return traditional names (周杰倫). Retry by title alone and let the
+    // duration / first-line checks choose the right version.
+    if ((!Array.isArray(list) || !list.length) && artist) {
+      query.delete('artist_name');
+      list = await searchLrclib(query);
     }
     const synced = (Array.isArray(list) ? list : []).filter((item) => item && item.syncedLyrics && !item.instrumental && lyricLanguageMatchesRequest(title, artist, item.syncedLyrics));
+    const firstLineScore = (item) => {
+      if (!matchLine) return 0;
+      const firstLine = extractFirstLyricLine(item.syncedLyrics);
+      return firstLine ? lyricLineSimilarity(matchLine, firstLine) : 0;
+    };
     synced.sort((a, b) => {
+      const scoreDiff = firstLineScore(b) - firstLineScore(a);
+      if (Math.abs(scoreDiff) > 0.06) return scoreDiff;
       const da = durationSec ? Math.abs((Number(a.duration) || 0) - durationSec) : 0;
       const db = durationSec ? Math.abs((Number(b.duration) || 0) - durationSec) : 0;
       return da - db;
@@ -6261,7 +6277,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
         if (requestedSource !== 'ytmusic' && !fallback && shouldTrySource('lrclib')) {
-          const lrclibFallback = await fetchLrclibLyricForYtmusic(name, artist, duration).catch(() => null);
+          const lrclibFallback = await fetchLrclibLyricForYtmusic(name, artist, duration, lyricLine).catch(() => null);
           if (usableFallback(lrclibFallback)) {
             fallback = lrclibFallback;
             fallbackSource = 'lrclib-fallback';
