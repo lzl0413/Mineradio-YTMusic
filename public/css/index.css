@@ -18876,3 +18876,47 @@ body.immersive-mode .control-cluster.modes {
 .lyric-source-switcher {
   z-index: 79
 }
+
+/* Keep the song title on its own line; source/lyric/quality chips live below. */
+.control-title {
+  width: 100%;
+  min-width: 0
+}
+
+.control-title-text {
+  flex: 1 1 auto;
+  min-width: 0
+}
+
+.control-subline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden
+}
+
+.control-subline .control-artist {
+  flex: 0 1 auto;
+  min-width: 0
+}
+
+.control-subline .control-title-badges {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden
+}
+
+.control-subline .quality-control {
+  flex: 0 0 auto;
+  margin-left: auto
+}
+
+.quality-control.quality-static .quality-popover {
+  display: none !important
+}
+
+.quality-control.quality-static #quality-btn {
+  cursor: default
+}
