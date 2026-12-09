@@ -470,7 +470,7 @@ function songSourceTagHtml(song, opts) {
 }
 function lyricSourceTagHtml(song) {
   if (!song || songProviderKey(song) !== 'ytmusic') return '';
-  var pref = typeof lyricSourcePreference !== 'undefined' ? lyricSourcePreference : 'auto';
+  var pref = typeof lyricSourcePreferenceForSong === 'function' ? lyricSourcePreferenceForSong(song) : 'auto';
   var opt = (typeof lyricSourceOption === 'function' && typeof LYRIC_SOURCE_OPTIONS !== 'undefined') ? lyricSourceOption(pref) : { label: 'Auto' };
   return '<button type="button" class="tag-source lyric lyric-source-chip" title="歌词源: ' + escHtml(opt.label) + '" aria-haspopup="true" onclick="toggleLyricSourceSwitcher(event)">LY</button>';
 }
@@ -504,9 +504,10 @@ function closeLyricSourceSwitcher() {
 }
 function renderLyricSourceSwitcher() {
   var el = ensureLyricSourceSwitcher();
-  var current = typeof lyricSourcePreference !== 'undefined' ? lyricSourcePreference : 'auto';
+  var currentSong = typeof currentControlSong === 'function' ? currentControlSong() : null;
+  var current = typeof lyricSourcePreferenceForSong === 'function' ? lyricSourcePreferenceForSong(currentSong) : 'auto';
   el.innerHTML =
-    '<div class="control-source-switcher-head"><span>歌词源</span><small>选择后记住</small></div>' +
+    '<div class="control-source-switcher-head"><span>歌词源</span><small>仅当前歌曲</small></div>' +
     '<div class="control-source-options">' +
     LYRIC_SOURCE_OPTIONS.map(function (option) {
       var active = option.key === current;
@@ -530,9 +531,9 @@ function toggleLyricSourceSwitcher(event) {
 }
 function selectLyricSource(source) {
   if (typeof setLyricSourcePreference !== 'function') return;
-  setLyricSourcePreference(source, { reload: true });
-  closeLyricSourceSwitcher();
   var song = typeof currentControlSong === 'function' ? currentControlSong() : null;
+  setLyricSourcePreference(source, { song: song, reload: true });
+  closeLyricSourceSwitcher();
   if (typeof updateControlTrackInfo === 'function') updateControlTrackInfo(song || {});
   if (typeof showToast === 'function') showToast('歌词源: ' + lyricSourceOption(source).label);
 }
