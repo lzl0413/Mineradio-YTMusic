@@ -578,7 +578,7 @@ function renderHomeDashboardQuickCards() {
     {
       label: 'RECENT',
       title: '最近播放',
-      sub: recent ? ((recent.name || '最近一首') + (recent.artist ? ' · ' + recent.artist : '')) : '播放过的歌曲会出现在这里',
+      sub: recent ? ((summary.recentCount > 1 ? '最近 ' + summary.recentCount + ' 首 · ' : '') + (recent.name || '最近一首') + (recent.artist ? ' · ' + recent.artist : '')) : '播放过的歌曲会出现在这里',
       cover: recent && recent.cover || '',
       action: 'playHomeRecent()',
       tone: 'playlist',

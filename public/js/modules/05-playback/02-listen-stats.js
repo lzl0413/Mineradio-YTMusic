@@ -182,6 +182,42 @@ function listenSongSnapshot(song) {
     duration: Number(song.duration) || 0,
   };
 }
+function recordRecentPlayStart(session) {
+  if (!session || !session.key) return;
+  var snap = session.song || {};
+  var top = (listenStatsState.history || [])[0];
+  if (top && top.key === session.key) return;
+  var record = {
+    sessionId: session.sessionId || '',
+    key: session.key,
+    id: snap.id || '',
+    mid: snap.mid || '',
+    mediaMid: snap.mediaMid || '',
+    hash: snap.hash || '',
+    mixSongId: snap.mixSongId || '',
+    albumId: snap.albumId || '',
+    providerSongId: snap.providerSongId || '',
+    spotifyId: snap.spotifyId || '',
+    uri: snap.uri || '',
+    type: snap.type || 'song',
+    sourceKey: snap.sourceKey || '',
+    provider: snap.provider || '',
+    resolvedPlaybackProvider: snap.resolvedPlaybackProvider || '',
+    name: snap.name || '未知歌曲',
+    artist: snap.artist || '',
+    cover: snap.cover || '',
+    source: snap.source || '',
+    playedAt: Date.now(),
+    listenMs: 0,
+    completed: false,
+    startedOnly: true,
+    context: session.context || null,
+  };
+  listenStatsState.history = [record].concat((listenStatsState.history || []).filter(function (item) {
+    return item && item.key !== record.key;
+  })).slice(0, 180);
+  saveListenStatsState();
+}
 function beginListenSession(song, context) {
   if (!song) return;
   var snap = listenSongSnapshot(song);
@@ -198,6 +234,7 @@ function beginListenSession(song, context) {
     listenMs: 0,
     maxProgress: 0,
   };
+  recordRecentPlayStart(listenSession);
 }
 function tickListenSessionSnapshot(session, force) {
   if (!session || !audio || !audio.duration || audio.paused) return;
@@ -229,7 +266,7 @@ function finalizeListenSession(completed) {
     ? Math.round(audio.duration * 1000)
     : listenSnapshotDurationMs(session.song);
   listenSession = null;
-  var effective = completed || session.listenMs >= 45000 || session.maxProgress >= 0.5 || (!audio || !audio.duration ? session.listenMs >= 30000 : false);
+  var effective = completed || session.listenMs >= 8000 || session.maxProgress >= 0.12 || (!audio || !audio.duration ? session.listenMs >= 5000 : false);
   if (!effective) return;
   var now = Date.now();
   var snap = session.song || {};
@@ -294,9 +331,10 @@ function topListenArtist() {
   return list[0] || null;
 }
 function homeListenSummary() {
-  var recent = (listenStatsState.history || [])[0] || null;
+  var history = (listenStatsState.history || []).filter(Boolean);
+  var recent = history[0] || null;
   var topSong = mostPlayedSong();
   var topArtist = topListenArtist();
   var totalPlays = Object.keys(listenStatsState.songs || {}).reduce(function (sum, key) { return sum + ((listenStatsState.songs[key] && listenStatsState.songs[key].plays) || 0); }, 0);
-  return { recent: recent, topSong: topSong, topArtist: topArtist, totalPlays: totalPlays };
+  return { recent: recent, recentHistory: history, recentCount: history.length, topSong: topSong, topArtist: topArtist, totalPlays: totalPlays };
 }

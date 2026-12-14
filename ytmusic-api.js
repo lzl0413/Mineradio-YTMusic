@@ -1101,13 +1101,13 @@ async function handleYtmusicHomeFeed(limit, force, opts) {
   };
   sections.forEach((section) => addSongs(section.songs));
   let varied = false;
-  if (force && songs.length) {
+  if (songs.length) {
     const seed = songs[Math.floor(Math.random() * songs.length)];
     try {
       const upNext = await client.music.getUpNext(seed.id, true);
       const extra = collectUpNextSongs(upNext, 50);
       if (extra.length) {
-        addSongs(extra);
+        songs = extra;
         varied = true;
         songs = homeShuffle(songs);
       }
