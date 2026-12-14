@@ -1197,10 +1197,15 @@ var SONG_ACCOUNT_ACTION_ADAPTERS = {
   ytmusic: {
     provider: 'ytmusic',
     label: 'YouTube Music',
-    like: false,
-    collect: false,
-    createPlaylist: false,
-    readOnly: true
+    like: true,
+    collect: true,
+    createPlaylist: true,
+    likeCheckUrl: '/api/ytmusic/song/like/check',
+    likeCheckParam: 'ids',
+    likeUrl: '/api/ytmusic/song/like',
+    playlistAddUrl: '/api/ytmusic/playlist/add-song',
+    playlistCreateUrl: '/api/ytmusic/playlist/create',
+    playlistTracksUrl: '/api/ytmusic/playlist/tracks'
   }
 };
 function songAccountProvider(song) {
@@ -1502,7 +1507,9 @@ function renderCollectModal() {
   var canWritePlatform = !!(adapter && adapter.collect && adapter.playlistAddUrl && isSongAccountLoggedIn(provider));
   if (canWritePlatform) {
     var mine = userPlaylists.filter(function (pl) {
-      return playlistAccountProvider(pl) === provider && !pl.subscribed && !pl.virtual;
+      var plId = String(pl && (pl.id || pl.playlistId) || '');
+      var ownYtPlaylist = provider === 'ytmusic' && /^(PL|FL|WL)/i.test(plId) && !/^(LM|RD|OLAK)/i.test(plId);
+      return playlistAccountProvider(pl) === provider && !pl.virtual && (ownYtPlaylist || !pl.subscribed);
     });
     if (mine.length) {
       html += '<div class="collect-section-title secondary"><span>同步到' + escHtml(adapter.label) + '</span><small>写入当前平台账号</small></div>' + mine.map(function (pl) {

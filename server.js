@@ -119,6 +119,12 @@ const {
   logoutYtmusic,
   handleYtmusicSearch,
   handleYtmusicHomeFeed,
+  handleYtmusicPlatformFeed,
+  handleYtmusicLike,
+  handleYtmusicLikeCheck,
+  handleYtmusicPlaylistAdd,
+  handleYtmusicPlaylistCreate,
+  handleYtmusicHistoryReport,
   handleYtmusicUserPlaylists,
   handleYtmusicPlaylistTracks,
   handleYtmusicAlbumDetail,
@@ -6179,6 +6185,76 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       console.error('[YtmusicHome]', err);
       sendJSON(res, { provider: 'ytmusic', songs: [], total: 0, error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/platform') {
+    try {
+      const limit = Math.max(4, Math.min(30, parseInt(url.searchParams.get('limit') || '18', 10) || 18));
+      sendJSON(res, await handleYtmusicPlatformFeed(limit));
+    } catch (err) {
+      console.error('[YtmusicPlatform]', err);
+      sendJSON(res, { provider: 'ytmusic', songs: [], total: 0, error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/song/like') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      const id = body.id || url.searchParams.get('id') || '';
+      const like = body.like != null ? !!body.like : String(url.searchParams.get('like') || '1') !== '0';
+      sendJSON(res, await handleYtmusicLike(id, like));
+    } catch (err) {
+      console.error('[YtmusicLike]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, success: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/song/like/check') {
+    try {
+      const ids = url.searchParams.get('ids') || url.searchParams.get('id') || '';
+      sendJSON(res, await handleYtmusicLikeCheck(ids));
+    } catch (err) {
+      console.error('[YtmusicLikeCheck]', err);
+      sendJSON(res, { provider: 'ytmusic', liked: {}, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/playlist/add-song') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      const pid = body.pid || body.playlistId || url.searchParams.get('pid') || '';
+      const id = body.id || body.ids || url.searchParams.get('id') || '';
+      sendJSON(res, await handleYtmusicPlaylistAdd(pid, id));
+    } catch (err) {
+      console.error('[YtmusicPlaylistAdd]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, success: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/playlist/create') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      sendJSON(res, await handleYtmusicPlaylistCreate(body.name || body.title || url.searchParams.get('name') || '', body.id || ''));
+    } catch (err) {
+      console.error('[YtmusicPlaylistCreate]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, success: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/history/report') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      sendJSON(res, await handleYtmusicHistoryReport(body.id || url.searchParams.get('id') || ''));
+    } catch (err) {
+      console.error('[YtmusicHistory]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, error: err.message }, 500);
     }
     return;
   }

@@ -689,8 +689,9 @@ async function getYtmusicStatus(options) {
     membershipKnown: !!profile.membershipKnown,
     capabilities: Object.assign({}, base.capabilities, {
       playlists: !!(verify && verify.loggedIn && verify.libraryReady),
-      likeRead: false,
-      likeWrite: false,
+      likeRead: !!(verify && verify.loggedIn),
+      likeWrite: !!(verify && verify.loggedIn),
+      listenReport: !!(verify && verify.loggedIn),
     }),
     error: error,
     message: message,
@@ -996,14 +997,11 @@ async function handleYtmusicSearch(keywords, limit, offset) {
 }
 
 function collectHomeFeedSongs(feed, limit) {
+  const sections = collectHomeFeedSections(feed, Math.max(limit || 18, 80));
   const songs = [];
   const seen = new Set();
-  const sections = feed && Array.isArray(feed.sections) ? feed.sections : [];
   for (const section of sections) {
-    const items = (section && (section.contents || section.items)) || [];
-    for (const item of items) {
-      if (!item || (item.item_type !== 'song' && item.item_type !== 'video')) continue;
-      const song = mapParsedTrack(item, {});
+    for (const song of section.songs) {
       if (!song || seen.has(song.id)) continue;
       seen.add(song.id);
       songs.push(song);
@@ -1013,7 +1011,69 @@ function collectHomeFeedSongs(feed, limit) {
   return { songs, sectionCount: sections.length };
 }
 
-async function handleYtmusicHomeFeed(limit, force) {
+function homeSectionTitle(section) {
+  if (!section) return '';
+  return textOf(section.title) ||
+    textOf(section.header && section.header.title) ||
+    textOf(section.header && section.header.subtitle) ||
+    '';
+}
+
+function collectHomeFeedSections(feed, maxPerSection) {
+  const out = [];
+  const sections = feed && Array.isArray(feed.sections) ? feed.sections : [];
+  for (const section of sections) {
+    const title = homeSectionTitle(section);
+    const items = (section && (section.contents || section.items)) || [];
+    const songs = [];
+    const seen = new Set();
+    for (const item of items) {
+      if (!item || (item.item_type !== 'song' && item.item_type !== 'video')) continue;
+      const song = mapParsedTrack(item, {});
+      if (!song || seen.has(song.id)) continue;
+      seen.add(song.id);
+      songs.push(song);
+      if (maxPerSection && songs.length >= maxPerSection) break;
+    }
+    if (songs.length) out.push({ title: title || 'YouTube Music', songs: songs });
+  }
+  return out;
+}
+
+function collectUpNextSongs(panel, limit) {
+  const out = [];
+  const seen = new Set();
+  const items = (panel && panel.contents) || [];
+  for (const raw of items) {
+    let item = raw;
+    if (item && item.type === 'PlaylistPanelVideoWrapper') item = item.primary || item.counterpart;
+    if (!item) continue;
+    const song = mapParsedTrack(Object.assign({}, item, { id: item.video_id || item.id }), {});
+    if (!song || seen.has(song.id)) continue;
+    seen.add(song.id);
+    out.push(song);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function invalidateYtmusicHomeCache() {
+  runtime.homeCache.clear();
+}
+
+function homeShuffle(list) {
+  const copy = Array.isArray(list) ? list.slice() : [];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+async function handleYtmusicHomeFeed(limit, force, opts) {
+  opts = opts || {};
   const lim = Math.max(4, Math.min(30, Math.floor(Number(limit) || 12)));
   const cacheKey = 'home|' + lim;
   if (!force) {
@@ -1021,24 +1081,165 @@ async function handleYtmusicHomeFeed(limit, force) {
     if (cached) return Object.assign({}, cached, { cached: true });
   }
   const client = await getReadClient(false);
-  let feedData;
+  let feed;
   try {
-    feedData = collectHomeFeedSongs(await client.music.getHomeFeed(), lim);
+    feed = await client.music.getHomeFeed();
   } catch (err) {
     const anon = await getAnonClient();
     if (client === anon) throw err;
-    feedData = collectHomeFeedSongs(await anon.music.getHomeFeed(), lim);
+    feed = await anon.music.getHomeFeed();
   }
+  const sections = collectHomeFeedSections(feed, 80);
+  let songs = [];
+  const seen = new Set();
+  const addSongs = (list) => {
+    (list || []).forEach((song) => {
+      if (!song || seen.has(song.id)) return;
+      seen.add(song.id);
+      songs.push(song);
+    });
+  };
+  sections.forEach((section) => addSongs(section.songs));
+  let varied = false;
+  if (force && songs.length) {
+    const seed = songs[Math.floor(Math.random() * songs.length)];
+    try {
+      const upNext = await client.music.getUpNext(seed.id, true);
+      const extra = collectUpNextSongs(upNext, 50);
+      if (extra.length) {
+        addSongs(extra);
+        varied = true;
+        songs = homeShuffle(songs);
+      }
+    } catch (_) {}
+  }
+  songs = songs.slice(0, lim);
   const result = {
     provider: YT_PROVIDER,
-    songs: feedData.songs,
-    total: feedData.songs.length,
-    sections: feedData.sectionCount,
+    songs: songs,
+    total: songs.length,
+    sections: sections.length,
     source: 'ytmusic-home',
+    varied: varied,
     updatedAt: Date.now(),
   };
   setCache(runtime.homeCache, cacheKey, result, HOME_FEED_TTL_MS);
   return result;
+}
+
+async function handleYtmusicPlatformFeed(limit) {
+  const lim = Math.max(4, Math.min(30, Math.floor(Number(limit) || 18)));
+  const client = await getReadClient(false);
+  let feed;
+  try {
+    feed = await client.music.getHomeFeed();
+  } catch (err) {
+    const anon = await getAnonClient();
+    if (client === anon) throw err;
+    feed = await anon.music.getHomeFeed();
+  }
+  const sections = collectHomeFeedSections(feed, 80);
+  const revisit = sections.find((section) => /listen again|revisit|recap|再次|重温|最近/i.test(section.title));
+  const songs = (revisit ? revisit.songs : sections.reduce((all, section) => all.concat(section.songs), [])).slice(0, lim);
+  return {
+    provider: YT_PROVIDER,
+    songs: songs,
+    total: songs.length,
+    source: 'ytmusic-listen-again',
+    sectionTitle: revisit ? revisit.title : 'YouTube Music',
+    updatedAt: Date.now(),
+  };
+}
+
+async function handleYtmusicLike(id, like) {
+  const videoId = normalizeVideoId(id);
+  if (!videoId) return providerError('YTMUSIC_ID_MISSING', '缺少 YouTube Music 歌曲 ID。', { ok: false });
+  if (!readCredential()) return providerError('YTMUSIC_LOGIN_REQUIRED', '请先登录 YouTube Music。', { ok: false });
+  try {
+    const client = await getClient();
+    if (like) {
+      await client.actions.execute('/like/like', { target: { videoId }, likeParams: 'OAI%3D' }, { client: 'WEB_REMIX' });
+    } else {
+      await client.actions.execute('/like/removelike', { target: { videoId }, removeLikeParams: 'MAI%3D' }, { client: 'WEB_REMIX' });
+    }
+    invalidateYtmusicHomeCache();
+    runtime.playlistCache.delete('LM');
+    return { provider: YT_PROVIDER, ok: true, success: true, liked: !!like, id: videoId };
+  } catch (err) {
+    return providerError('YTMUSIC_LIKE_FAILED', err && (err.message || err.code) || 'YouTube Music 喜欢操作失败', { ok: false });
+  }
+}
+
+async function handleYtmusicLikeCheck(ids) {
+  const list = (Array.isArray(ids) ? ids : String(ids || '').split(',')).map((id) => normalizeVideoId(id)).filter(Boolean);
+  if (!list.length) return { provider: YT_PROVIDER, liked: {} };
+  const client = await getReadClient(true);
+  if (!client) return providerError('YTMUSIC_LIBRARY_NEEDS_COOKIE', '读取喜欢列表需要浏览器 Cookie 登录。', { liked: {} });
+  try {
+    const found = new Set();
+    let page = await client.music.getPlaylist('LM');
+    for (let i = 0; i < 4 && page; i++) {
+      (page.items || []).forEach((item) => { if (item && item.id) found.add(normalizeVideoId(item.id)); });
+      if (!page.has_continuation || typeof page.getContinuation !== 'function') break;
+      page = await page.getContinuation();
+    }
+    const liked = {};
+    list.forEach((id) => { liked[id] = found.has(id); });
+    return { provider: YT_PROVIDER, liked: liked };
+  } catch (err) {
+    return providerError('YTMUSIC_LIKE_CHECK_FAILED', err && (err.message || err.code) || '读取喜欢状态失败', { liked: {} });
+  }
+}
+
+async function handleYtmusicPlaylistAdd(playlistId, videoIds) {
+  const pid = normalizePlaylistId(playlistId);
+  const ids = (Array.isArray(videoIds) ? videoIds : String(videoIds || '').split(',')).map((id) => normalizeVideoId(id)).filter(Boolean);
+  if (!pid) return providerError('YTMUSIC_PLAYLIST_ID_MISSING', '缺少 YouTube Music 歌单 ID。', { success: false });
+  if (!ids.length) return providerError('YTMUSIC_ID_MISSING', '缺少要收藏的歌曲 ID。', { success: false });
+  if (!readCredential()) return providerError('YTMUSIC_LOGIN_REQUIRED', '请先登录 YouTube Music。', { success: false });
+  try {
+    const client = await getClient();
+    const result = await client.playlist.addVideos(pid, ids);
+    invalidateYtmusicHomeCache();
+    runtime.playlistCache.clear();
+    return { provider: YT_PROVIDER, ok: true, success: true, playlistId: pid, ids: ids, result: result };
+  } catch (err) {
+    return providerError('YTMUSIC_PLAYLIST_ADD_FAILED', err && (err.message || err.code) || '加入 YouTube Music 歌单失败', { success: false });
+  }
+}
+
+async function handleYtmusicPlaylistCreate(name, videoId) {
+  const title = String(name || '').trim();
+  if (!title) return providerError('YTMUSIC_PLAYLIST_NAME_MISSING', '歌单名称不能为空。', { success: false });
+  if (!readCredential()) return providerError('YTMUSIC_LOGIN_REQUIRED', '请先登录 YouTube Music。', { success: false });
+  try {
+    const ids = videoId ? [normalizeVideoId(videoId)].filter(Boolean) : [];
+    const client = await getClient();
+    const result = await client.playlist.create(title, ids, 'PRIVATE');
+    invalidateYtmusicHomeCache();
+    runtime.playlistCache.clear();
+    return { provider: YT_PROVIDER, ok: true, success: true, playlistId: result && result.playlist_id, result: result };
+  } catch (err) {
+    return providerError('YTMUSIC_PLAYLIST_CREATE_FAILED', err && (err.message || err.code) || '创建 YouTube Music 歌单失败', { success: false });
+  }
+}
+
+async function handleYtmusicHistoryReport(id) {
+  const videoId = normalizeVideoId(id);
+  if (!videoId) return providerError('YTMUSIC_ID_MISSING', '缺少 YouTube Music 歌曲 ID。', { ok: false });
+  if (!readCredential()) return providerError('YTMUSIC_LOGIN_REQUIRED', '请先登录 YouTube Music。', { ok: false });
+  try {
+    const client = await getClient();
+    const info = await client.music.getInfo(videoId);
+    if (!info || typeof info.addToWatchHistory !== 'function') {
+      throw new Error('YouTube Music 不支持播放历史上报');
+    }
+    await info.addToWatchHistory();
+    invalidateYtmusicHomeCache();
+    return { provider: YT_PROVIDER, ok: true, success: true, id: videoId };
+  } catch (err) {
+    return providerError('YTMUSIC_HISTORY_FAILED', err && (err.message || err.code) || '播放历史上报失败', { ok: false });
+  }
 }
 
 function extractPlaylistsFromLibrary(library) {
@@ -1495,6 +1696,12 @@ module.exports = {
   logoutYtmusic,
   handleYtmusicSearch,
   handleYtmusicHomeFeed,
+  handleYtmusicPlatformFeed,
+  handleYtmusicLike,
+  handleYtmusicLikeCheck,
+  handleYtmusicPlaylistAdd,
+  handleYtmusicPlaylistCreate,
+  handleYtmusicHistoryReport,
   handleYtmusicUserPlaylists,
   handleYtmusicPlaylistTracks,
   handleYtmusicAlbumDetail,

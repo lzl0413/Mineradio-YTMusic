@@ -892,7 +892,16 @@ function homePlatformRecommendationSourceLabel(source) {
   }[source] || '当前平台';
 }
 
-function homePlatformRecommendationFeedConfig(source) {
+function homePlatformRecommendationFeedConfig(source, mode) {
+  if (source === 'ytmusic' && mode === 'platform') {
+    return {
+      endpoint: '/api/ytmusic/platform?limit=18',
+      sectionTitle: '老歌重温',
+      cardLabel: 'YouTube Music 老歌重温',
+      readyText: '来自 YouTube Music 首页的 Listen again（老歌重温）',
+      playlistName: 'YouTube Music 老歌重温',
+    };
+  }
   return {
     ytmusic: {
       endpoint: '/api/ytmusic/home?limit=18',
@@ -1048,7 +1057,7 @@ function renderHomePlatformRecommendations() {
   if (title) title.textContent = mode === 'discover' ? '音乐发现' : '平台推荐';
   if (subtitle) subtitle.textContent = mode === 'discover'
     ? 'YouTube Music 首页实时推荐，根据你的账号自动更新。'
-    : '只读取平台可验证的推荐数据；YouTube Music 平台推荐还在开发中。';
+    : '只读取平台可验证的推荐数据；YouTube Music 平台推荐读取 Listen again（老歌重温）。';
   var tabsBox = document.getElementById('home-platform-recommend-tabs');
   if (tabsBox) tabsBox.style.display = mode === 'discover' ? 'none' : 'flex';
   var tabs = document.querySelectorAll('[data-home-recommend-source]');
@@ -1060,9 +1069,7 @@ function renderHomePlatformRecommendations() {
   status.classList.remove('is-error');
 
   if (mode === 'platform' && source === 'ytmusic') {
-    status.textContent = 'YouTube Music 平台推荐功能还未完成';
-    list.innerHTML = homePlatformRecommendationEmptyHtml('ytmusic', '平台推荐里的 YT 实时推荐还在开发中；可以先用「音乐发现」查看 YouTube Music 首页实时推荐。');
-    return;
+    status.classList.remove('is-error');
   }
 
   if (source === 'netease') {
@@ -1099,7 +1106,7 @@ function renderHomePlatformRecommendations() {
     return;
   }
 
-  var feedConfig = homePlatformRecommendationFeedConfig(source);
+  var feedConfig = homePlatformRecommendationFeedConfig(source, mode);
   var feedState = homePlatformRecommendationState.feeds[source];
   if (feedConfig && feedState) {
     var sourceLabel = homePlatformRecommendationSourceLabel(source);
@@ -1173,10 +1180,12 @@ async function loadHomePlatformQishuiRecommendations(force) {
 }
 
 async function loadHomePlatformFeedRecommendations(source, force) {
-  var config = homePlatformRecommendationFeedConfig(source);
+  var config = homePlatformRecommendationFeedConfig(source, homePlatformRecommendationState.mode);
   var feedState = homePlatformRecommendationState.feeds[source];
+  var viewMode = homePlatformRecommendationState.mode === 'discover' ? 'discover' : 'platform';
   if (!config || !feedState || feedState.loading) return;
-  if (feedState.loaded && !force) return;
+  if (feedState.loaded && !force && feedState.viewMode === viewMode) return;
+  feedState.viewMode = viewMode;
   feedState.loading = true;
   feedState.error = '';
   feedState.message = '';
@@ -1210,11 +1219,10 @@ async function loadHomePlatformRecommendations(source, force) {
   if (homePlatformRecommendationState.mode === 'discover') source = 'ytmusic';
   homePlatformRecommendationState.source = source || 'netease';
   renderHomePlatformRecommendations();
-  if (homePlatformRecommendationState.mode === 'platform' && homePlatformRecommendationState.source === 'ytmusic') return;
   try {
     if (homePlatformRecommendationState.source === 'netease') {
       await loadHomePlatformNeteaseRecommendations(force);
-    } else if (homePlatformRecommendationFeedConfig(homePlatformRecommendationState.source)) {
+    } else if (homePlatformRecommendationFeedConfig(homePlatformRecommendationState.source, homePlatformRecommendationState.mode)) {
       await loadHomePlatformFeedRecommendations(homePlatformRecommendationState.source, force);
     }
   } catch (error) {
@@ -1224,7 +1232,7 @@ async function loadHomePlatformRecommendations(source, force) {
 }
 
 function playHomePlatformFeedSong(source, index) {
-  var config = homePlatformRecommendationFeedConfig(source);
+  var config = homePlatformRecommendationFeedConfig(source, homePlatformRecommendationState.mode);
   var feedState = homePlatformRecommendationState.feeds[source];
   var songs = feedState && feedState.songs || [];
   if (!config || !songs.length) return;
@@ -1318,7 +1326,7 @@ function openHomePlatformRecommendations(preferredSource, mode) {
   if (homePlatformRecommendationState.mode === 'discover') {
     source = 'ytmusic';
   } else {
-    source = /^(netease|qishui|qq|kugou|ytmusic)$/.test(requested) && requested !== 'ytmusic'
+    source = /^(netease|qishui|qq|kugou|ytmusic)$/.test(requested)
       ? requested
       : defaultSource;
   }

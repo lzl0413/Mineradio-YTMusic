@@ -363,6 +363,27 @@ function playbackMediaMatchesCurrentQueueItem(media) {
   return !!(expectedKey && mediaKey && expectedKey === mediaKey);
 }
 
+var ytmusicHistoryReported = Object.create(null);
+function reportYtmusicPlayback(song) {
+  if (!song || typeof songAccountProvider !== 'function' || songAccountProvider(song) !== 'ytmusic') return;
+  var id = String(song.videoId || song.ytmusicId || song.id || '').trim();
+  if (!id || ytmusicHistoryReported[id]) return;
+  var token = Number(trackSwitchToken);
+  setTimeout(function () {
+    if (token !== Number(trackSwitchToken) || !audio || audio.paused) return;
+    var current = playQueue && currentIdx >= 0 && currentIdx < playQueue.length ? playQueue[currentIdx] : null;
+    if (!current || String(current.videoId || current.ytmusicId || current.id || '') !== id) return;
+    apiJson('/api/ytmusic/history/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id }),
+      timeoutMs: 15000
+    }).then(function (r) {
+      if (r && r.ok) ytmusicHistoryReported[id] = true;
+    }).catch(function () {});
+  }, 7000);
+}
+
 async function completeAudioPlayStart(opts, reason, expectedMedia, expectedToken) {
   opts = opts || {};
   if (!playbackAttemptStillCurrent(expectedMedia, expectedToken)) return false;
@@ -370,6 +391,10 @@ async function completeAudioPlayStart(opts, reason, expectedMedia, expectedToken
   if (!playbackAttemptStillCurrent(expectedMedia, expectedToken)) return false;
   switchPlaybackVisualToEmily();
   playing = true; setPlayIcon(true);
+  if (opts.trackSwitch && typeof reportYtmusicPlayback === 'function') {
+    var reportSong = playQueue && currentIdx >= 0 && currentIdx < playQueue.length ? playQueue[currentIdx] : null;
+    reportYtmusicPlayback(reportSong);
+  }
   if (typeof markStageLyricsPlaybackResume === 'function') markStageLyricsPlaybackResume(reason || 'playback-started');
   if (opts.trackSwitch) primeCinemaAfterTrackStart(reason || 'track-switch');
   if (opts.trackSwitch && !opts.resumeRecovery && typeof resetPlaybackFreshUrlRecoveryBudget === 'function') {
