@@ -6285,7 +6285,8 @@ const server = http.createServer(async (req, res) => {
   if (pn === '/api/ytmusic/album/detail') {
     try {
       const id = url.searchParams.get('id') || url.searchParams.get('albumId') || '';
-      sendJSON(res, await handleYtmusicAlbumDetail(id));
+      const songId = url.searchParams.get('songId') || url.searchParams.get('videoId') || '';
+      sendJSON(res, await handleYtmusicAlbumDetail(id, Number(url.searchParams.get('limit')) || 120, songId));
     } catch (err) {
       console.error('[YtmusicAlbum]', err);
       sendJSON(res, { provider: 'ytmusic', album: null, songs: [], error: err.message, message: err.message }, 500);

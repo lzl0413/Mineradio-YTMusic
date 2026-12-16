@@ -118,7 +118,9 @@ function albumDetailUrlForSong(song) {
   }
   if (provider === 'ytmusic') {
     var ytmusicAlbumId = song && (song.albumId || song.album_id || song.ytmusicAlbumId || '');
-    return ytmusicAlbumId ? '/api/ytmusic/album/detail?id=' + encodeURIComponent(ytmusicAlbumId) + '&limit=120' : '';
+    var ytmusicSongId = song && (song.videoId || song.ytmusicId || song.id || '');
+    if (ytmusicAlbumId) return '/api/ytmusic/album/detail?id=' + encodeURIComponent(ytmusicAlbumId) + '&limit=120';
+    return ytmusicSongId ? '/api/ytmusic/album/detail?songId=' + encodeURIComponent(ytmusicSongId) + '&limit=120' : '';
   }
   return '';
 }
@@ -239,7 +241,8 @@ function renderAlbumSongList(songs) {
   detailAlbumSongs = (songs || []).map(cloneSong);
   if (!detailAlbumSongs.length) return '<div class="detail-empty">暂无专辑曲目</div>';
   return '<div class="detail-scroll">' + detailAlbumSongs.map(function (s, i) {
-    var cover = songCoverSrc(s, 80);
+    var albumCover = detailAlbumContext && detailAlbumContext.album && detailAlbumContext.album.cover || '';
+    var cover = songCoverSrc(s, 80) || (albumCover ? coverUrlWithSize(albumCover, 80) : '');
     var coverHtml = cover ? '<img class="artist-song-cover" src="' + escHtml(cover) + '" alt="" onerror="this.style.opacity=0.18">' : '<div class="artist-song-cover"></div>';
     var actionsHtml = '<div class="artist-song-actions">' +
       '<button class="artist-song-action collect" type="button" title="收藏到歌单" aria-label="收藏到歌单" onclick="event.stopPropagation();collectAlbumDetailSong(' + i + ')">' + artistCollectTrayIconSvg() + '</button>' +
@@ -524,6 +527,14 @@ function openTrackDetailModal(type, songOverride) {
         var subEl = document.getElementById('album-detail-sub');
         if (titleEl && albumInfo.name) titleEl.textContent = albumInfo.name;
         if (subEl) subEl.textContent = (albumInfo.artist || song.artist || '未知歌手') + ' · ' + songSourceLabel(song);
+        if (albumInfo.id && !song.albumId) song.albumId = albumInfo.id;
+        if (albumInfo.name && (!song.album || song.album === '未知专辑')) song.album = albumInfo.name;
+        if (albumInfo.cover && !song.cover) song.cover = albumInfo.cover;
+        Array.prototype.forEach.call(body.querySelectorAll('.detail-k'), function (labelEl) {
+          if (labelEl.textContent !== '专辑') return;
+          var valueEl = labelEl.nextElementSibling;
+          if (valueEl && albumInfo.name) valueEl.textContent = albumInfo.name;
+        });
         var detailCover = body.querySelector('.detail-cover');
         var albumCover = albumInfo.cover || (songs[0] && songs[0].cover) || cover;
         if (detailCover && albumCover) {

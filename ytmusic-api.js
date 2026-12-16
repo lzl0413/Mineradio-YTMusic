@@ -1381,24 +1381,81 @@ async function handleYtmusicPlaylistTracks(id, limit, offset, cookieIgnored) {
   };
 }
 
-async function handleYtmusicAlbumDetail(id, limit) {
-  const albumId = String(id || '').trim().replace(/^ytmusic:/, '');
-  if (!albumId) return providerError('YTMUSIC_ALBUM_ID_MISSING', '缺少 YouTube Music 专辑 ID。', { album: null, songs: [] });
+function extractYtmusicAlbumIdFromInfo(info) {
+  try {
+    const raw = JSON.stringify(info || {});
+    const match = raw.match(/"album":\{"id":"(MPREb_[^"]+)"/);
+    return match ? match[1] : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+async function resolveYtmusicAlbumId(client, videoId) {
+  const id = normalizeVideoId(videoId);
+  if (!id) return '';
+  let info = null;
+  try {
+    info = await client.music.getInfo(id);
+    const albumId = extractYtmusicAlbumIdFromInfo(info);
+    if (albumId) return albumId;
+  } catch (_) { }
+  // Some singles/videos have no album block in track info. Search the matched
+  // title + artist and use the album ID from the best matching song result.
+  try {
+    const title = textOf(info && info.basic_info && info.basic_info.title);
+    const artist = textOf(info && info.basic_info && info.basic_info.author);
+    const query = [title, artist].filter(Boolean).join(' ').trim();
+    if (!query) return '';
+    const search = await client.music.search(query, { type: 'song' });
+    const items = collectSearchSongItems(search);
+    for (const item of items) {
+      if (!item || !item.album || !item.album.id) continue;
+      if (title && textOf(item.title).toLowerCase() !== title.toLowerCase()) continue;
+      return textOf(item.album.id);
+    }
+  } catch (_) { }
+  return '';
+}
+
+async function handleYtmusicAlbumDetail(id, limit, songId) {
+  let albumId = String(id || '').trim().replace(/^ytmusic:/, '');
+  if (!albumId && !songId) {
+    return providerError('YTMUSIC_ALBUM_ID_MISSING', '缺少 YouTube Music 专辑 ID。', { album: null, songs: [] });
+  }
   const client = await getReadClient(false);
+  if (!albumId) albumId = await resolveYtmusicAlbumId(client, songId);
+  if (!albumId) {
+    return providerError('YTMUSIC_ALBUM_ID_MISSING', '无法从当前歌曲找到对应专辑。', { album: null, songs: [] });
+  }
   const album = await client.music.getAlbum(albumId);
   const header = album && album.header;
+  const albumCover = largestThumbnailUrl({ thumbnails: header && header.thumbnail && header.thumbnail.contents || header && header.thumbnail });
+  const albumName = textOf(header && header.title) || '';
+  const albumArtist = textOf(header && header.strapline_text_one) || textOf(header && header.subtitle) || '';
   const songs = (album && album.contents || []).map((item, index) => mapParsedTrack(item, {
     playlistId: 'OLAK5uy_' + albumId,
     playlistIndex: index,
   })).filter(Boolean);
+  // YTM album rows omit the thumbnail field; reuse the album header art so
+  // every track in the album list still has a usable cover.
+  songs.forEach((song) => {
+    if (!song.cover && albumCover) song.cover = albumCover;
+    if (!song.album && albumName) song.album = albumName;
+    if (!song.albumId) song.albumId = albumId;
+    if (albumArtist && (!song.artist || song.artist === 'YouTube Music')) {
+      song.artist = albumArtist;
+      if (!song.artists || !song.artists.length) song.artists = [{ name: albumArtist, id: '' }];
+    }
+  });
   return {
     provider: YT_PROVIDER,
     album: {
       provider: YT_PROVIDER,
       id: albumId,
-      name: textOf(header && header.title) || '',
-      artist: textOf(header && header.subtitle) || (songs[0] && songs[0].artist) || '',
-      cover: largestThumbnailUrl({ thumbnails: header && header.thumbnail && header.thumbnail.contents || header && header.thumbnail }),
+      name: albumName,
+      artist: albumArtist || (songs[0] && songs[0].artist) || '',
+      cover: albumCover,
       trackCount: songs.length,
       releaseDate: textOf(header && header.second_subtitle) || '',
     },
