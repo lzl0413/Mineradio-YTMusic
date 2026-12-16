@@ -27,7 +27,7 @@ var HOME_PLATFORM_DAILY_MAX_RENDERED_CARDS = 24;
 var homePlatformRecommendationState = {
   open: false,
   mode: 'platform',
-  source: 'netease',
+  source: 'ytmusic',
   previousFocus: null,
   neteaseLoading: false,
   feeds: {
@@ -1217,7 +1217,7 @@ async function loadHomePlatformFeedRecommendations(source, force) {
 
 async function loadHomePlatformRecommendations(source, force) {
   if (homePlatformRecommendationState.mode === 'discover') source = 'ytmusic';
-  homePlatformRecommendationState.source = source || 'netease';
+  homePlatformRecommendationState.source = source || 'ytmusic';
   renderHomePlatformRecommendations();
   try {
     if (homePlatformRecommendationState.source === 'netease') {
@@ -1314,13 +1314,15 @@ function openHomePlatformRecommendations(preferredSource, mode) {
   mask.setAttribute('aria-hidden', 'false');
   var defaultSource = homePlatformRecommendationState.mode === 'discover'
     ? 'ytmusic'
-    : (loginStatus && loginStatus.loggedIn
-      ? 'netease'
-      : (qqLoginStatus && qqLoginStatus.loggedIn
-        ? 'qq'
-        : (kugouLoginStatus && kugouLoginStatus.loggedIn
-          ? 'kugou'
-          : (qishuiLoginStatus && (qishuiLoginStatus.loggedIn || qishuiLoginStatus.configured) ? 'qishui' : 'netease'))));
+    : ((ytmusicLoginStatus && ytmusicLoginStatus.loggedIn)
+      ? 'ytmusic'
+      : (loginStatus && loginStatus.loggedIn
+        ? 'netease'
+        : (qqLoginStatus && qqLoginStatus.loggedIn
+          ? 'qq'
+          : (kugouLoginStatus && kugouLoginStatus.loggedIn
+            ? 'kugou'
+            : (qishuiLoginStatus && (qishuiLoginStatus.loggedIn || qishuiLoginStatus.configured) ? 'qishui' : 'netease')))));
   var requested = String(preferredSource || '');
   var source;
   if (homePlatformRecommendationState.mode === 'discover') {
