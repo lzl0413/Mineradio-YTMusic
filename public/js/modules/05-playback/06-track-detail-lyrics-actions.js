@@ -1649,6 +1649,23 @@ async function addCollectTargetToPlaylist(pid) {
   }
 }
 function cloneSong(song) { return hydrateCustomCover(Object.assign({}, song)); }
+function fillSongPlaybackMetadata(target, source, overwriteCover) {
+  if (!target || !source) return target;
+  var keys = [
+    'cover', 'picUrl', 'albumCover', 'album_cover', 'coverUrl', 'thumbnail',
+    'album', 'albumId', 'album_id', 'albumMid', 'albummid', 'artist', 'artists',
+    'duration', 'durationMs', 'dt', 'hasLyric', 'fee', 'vipRequired', 'year'
+  ];
+  keys.forEach(function (key) {
+    if (source[key] == null || source[key] === '') return;
+    if (key === 'cover' && overwriteCover) {
+      target[key] = source[key];
+      return;
+    }
+    if (target[key] == null || target[key] === '') target[key] = source[key];
+  });
+  return hydrateCustomCover(target);
+}
 function avatarSrc(url) {
   if (!url) return '';
   return coverProxySrc(url, true);

@@ -12,8 +12,9 @@ function hideAIDepthChip() {
 
 function loadCoverFromUrl(directUrl, opts) {
   opts = opts || {};
+  if (typeof normalizeCoverUrl === 'function') directUrl = normalizeCoverUrl(directUrl);
   var preserveOnSwitch = !!(opts.trackSwitch || opts.seamlessCover || opts.seamlessTrackSwitch);
-  if (!directUrl || typeof directUrl !== 'string' || (!/^https?:\/\//i.test(directUrl) && !/^mineradio-local:\/\/cover\//i.test(directUrl))) {
+  if (!directUrl || typeof directUrl !== 'string' || (!/^https?:\/\//i.test(directUrl) && !/^mineradio-local:\/\/cover\//i.test(directUrl) && !/^data:image\//i.test(directUrl) && !/^blob:/i.test(directUrl))) {
     if (!coverApplyStillCurrent(opts)) return;
     if (preserveOnSwitch && uniforms.uHasCover.value > 0.5) {
       document.getElementById('thumb-cover').removeAttribute('src');
@@ -40,6 +41,15 @@ function loadCoverFromUrl(directUrl, opts) {
     return;
   }
   var img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async';
+  // Search result thumbnails load the original URL directly. Do the same for
+  // the player/album background right away, then let the proxy/canvas finish
+  // in the background. This keeps the cover visible for CDNs that are slow or
+  // awkward with CORS even when the WebGL texture cannot be built.
+  if (coverApplyStillCurrent(opts)) {
+    currentCoverSource = { kind: 'url', src: directUrl };
+    setAlbumBackground(directUrl);
+    setControlCoverSrc(directUrl);
+  }
   img.onload = function () {
     if (!coverApplyStillCurrent(opts)) return;
     var size = coverTextureSizeForResolution(fx.coverResolution);
@@ -62,12 +72,30 @@ function loadCoverFromUrl(directUrl, opts) {
     };
     img2.onerror = function () {
       if (!coverApplyStillCurrent(opts)) return;
-      if (preserveOnSwitch && uniforms.uHasCover.value > 0.5) return;
-      currentCoverSource = null;
-      uniforms.uHasCover.value = 0; setCoverDepthState(0, 0, 1);
-      resetFloatColorsToIdle();
-      setAlbumBackground('');
-      setControlCoverSrc('');
+      // The proxy or a CORS-enabled copy failed, but the browser may still be
+      // able to display the original image directly (search results use this
+      // exact URL). Keep the player/bar cover usable instead of clearing it.
+      var img3 = new Image();
+      img3.decoding = 'async';
+      img3.onload = function () {
+        if (!coverApplyStillCurrent(opts)) return;
+        currentCoverSource = { kind: 'url', src: directUrl };
+        uniforms.uHasCover.value = 0;
+        setCoverDepthState(0, 0, 1);
+        resetFloatColorsToIdle();
+        setAlbumBackground(directUrl);
+        setControlCoverSrc(directUrl);
+      };
+      img3.onerror = function () {
+        if (!coverApplyStillCurrent(opts)) return;
+        if (preserveOnSwitch && uniforms.uHasCover.value > 0.5) return;
+        currentCoverSource = null;
+        uniforms.uHasCover.value = 0; setCoverDepthState(0, 0, 1);
+        resetFloatColorsToIdle();
+        setAlbumBackground('');
+        setControlCoverSrc('');
+      };
+      img3.src = directUrl;
     };
     img2.src = directUrl;
   };

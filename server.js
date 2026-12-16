@@ -7437,7 +7437,20 @@ const server = http.createServer(async (req, res) => {
         res.end('Invalid cover url');
         return;
       }
-      const resp = await fetch(coverUrl, { headers: { 'User-Agent': UA, 'Referer': 'https://music.163.com/' } });
+      let coverHost = '';
+      try { coverHost = new URL(coverUrl).hostname.toLowerCase(); } catch (_) { }
+      let coverReferer = 'https://music.163.com/';
+      if (/(^|\.)(y\.qq\.com|qq\.com|gtimg\.cn)$/.test(coverHost)) coverReferer = 'https://y.qq.com/';
+      else if (/(^|\.)(googleusercontent\.com|ggpht\.com|ytimg\.com|youtube\.com)$/.test(coverHost)) coverReferer = 'https://music.youtube.com/';
+      else if (/(^|\.)(scdn\.co|spotify\.com)$/.test(coverHost)) coverReferer = 'https://open.spotify.com/';
+      else if (/(^|\.)(douyinpic\.com|douyin\.com|qishui\.com)$/.test(coverHost)) coverReferer = 'https://www.douyin.com/';
+      else if (/(^|\.)kugou\.com$/.test(coverHost)) coverReferer = 'https://www.kugou.com/';
+      const resp = await fetch(coverUrl, {
+        headers: {
+          'User-Agent': UA,
+          'Referer': coverReferer,
+        },
+      });
       const ct  = resp.headers.get('content-type') || 'image/jpeg';
       const cl  = resp.headers.get('content-length');
       const hdr = {
@@ -7451,7 +7464,7 @@ const server = http.createServer(async (req, res) => {
       const reader = resp.body.getReader();
       while (true) { const c = await reader.read(); if (c.done) break; res.write(c.value); }
       res.end();
-    } catch (err) { console.error('[Cover]', err); res.writeHead(500); res.end(); }
+    } catch (err) { console.error('[Cover]', err); res.writeHead(500, { 'Access-Control-Allow-Origin': '*' }); res.end(); }
     return;
   }
 

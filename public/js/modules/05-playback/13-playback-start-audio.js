@@ -1135,6 +1135,7 @@ async function playQueueAt(idx, opts) {
         colorMixDuration: sameAlbumCoverSwitch ? 1 : undefined
       };
       if (customCover) applyCoverDataUrl(customCover, coverOpts);
+      else if (typeof songCoverSrc === 'function') loadCoverFromUrl(songCoverSrc(song, 400), coverOpts);
       else loadCoverFromUrl(song.cover ? coverUrlWithSize(song.cover, 400) : '', coverOpts);
     });
     safePlaybackStep('trial-banner-reset', function () { document.getElementById('trial-banner').classList.remove('show'); });

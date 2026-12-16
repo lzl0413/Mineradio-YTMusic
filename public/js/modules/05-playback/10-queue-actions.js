@@ -94,7 +94,10 @@ function playSearchResult(i) {
     var matchIdx = -1;
     var targetKey = queueItemKey(song);
     for (var j = 0; j < playQueue.length; j++) if (queueItemKey(playQueue[j]) === targetKey) { matchIdx = j; break; }
-    if (matchIdx >= 0) currentIdx = moveQueueIndexToTop(matchIdx);
+    if (matchIdx >= 0) {
+      if (typeof fillSongPlaybackMetadata === 'function') fillSongPlaybackMetadata(playQueue[matchIdx], song, true);
+      currentIdx = moveQueueIndexToTop(matchIdx);
+    }
     else { playQueue.unshift(cloneSong(song)); currentIdx = 0; }
   }
   $results.classList.remove('show');
