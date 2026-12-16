@@ -18108,13 +18108,30 @@ body.panel-reordering .mini-queue-item.is-reordering {
     border-radius: 15px
   }
 
+  #empty-home .home-grid.home-quick-grid .home-card-featured .home-card-title {
+    max-width: calc(100% - 116px);
+    font-size: 21px
+  }
+
+  #empty-home .home-grid.home-quick-grid .home-card-featured .home-card-sub {
+    max-width: calc(100% - 116px)
+  }
+
+  #empty-home .home-grid.home-quick-grid .home-card-featured .home-card-art {
+    right: 14px;
+    bottom: 14px;
+    width: 86px;
+    height: 86px;
+    border-radius: 18px
+  }
+
   #empty-home .home-insight-card,
   #empty-home .home-next-card {
     min-height: 118px
   }
 }
 
-@media (min-width:761px) and (max-width:1500px) {
+@media (min-width:761px) and (max-width:1060px) {
   #empty-home .home-grid.home-quick-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr))
   }
