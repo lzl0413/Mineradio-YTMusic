@@ -706,7 +706,9 @@ async function tryAutoPlaybackFallback(song, data, idx, token, opts) {
       var originalSong = playQueue[idx];
       alternate.autoFallbackFrom = songProviderKey(song);
       var committedCandidate = hydrateCustomCover(alternate);
-      fillSongPlaybackMetadata(committedCandidate, song, false);
+      if (typeof fillSongPlaybackMetadata === 'function') {
+        fillSongPlaybackMetadata(committedCandidate, song, false);
+      }
       playQueue[idx] = committedCandidate;
       safeRenderQueuePanel('source-fallback-provisional', { scrollCurrent: miniQueueOpen });
       safeShelfRebuild('source-fallback-provisional');

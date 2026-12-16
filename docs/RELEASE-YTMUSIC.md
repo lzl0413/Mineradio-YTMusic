@@ -1,4 +1,4 @@
-# Mineradio YouTube Music 二创版 · v2.2.1.2
+# Mineradio YouTube Music 二创版 · v2.2.2
 
 这是 [XxHuberrr/Mineradio-paused](https://github.com/XxHuberrr/Mineradio-paused) 的非官方二创版本，
 在保留原项目 GPL-3.0 授权与署名的基础上，新增 YouTube Music 支持。
@@ -8,8 +8,8 @@
 - **YouTube Music 登录**
   - Google 设备码登录（账号识别、搜索、播放）
   - 系统 Chrome/Edge 浏览器 Cookie 登录（读取音乐库、会员 256k 音质）
-  - 右上角账号简写为 `YT`，登录界面显示 `YT Music`
-  - 自动识别 YouTube Music Premium 并显示 `VIP`
+  - 右上角账号显示真实用户名，登录界面和账号详情显示 `Premium`
+  - 自动识别 YouTube Music Premium 并显示 `Premium`
 - **音乐库**
   - 读取 YouTube Music 资料库歌单与「我喜欢的音乐」
   - 播放整张歌单、查看专辑详情
@@ -17,9 +17,18 @@
   - YouTube Music 搜索与滚动加载
   - 保留原始平台标签（All / 网易云 / QQ / 酷狗 / 汽水 / YT / Podcast）
 - **首页发现**
-  - 「音乐发现」打开 YouTube Music 首页实时推荐
-  - 「平台推荐」保留网易云 / 汽水 / QQ / 酷狗，YT 平台推荐标记为未完成
+  - 「音乐发现」打开 YouTube Music 首页实时推荐，刷新时混合 Up next
+  - 「平台推荐」默认选中 YouTube Music，YT 读取 Listen again 作为「老歌重温」
   - 「为你挑选」会混入 YT 实时歌曲
+- **写回与最近播放**
+  - 红心 / 取消红心实时写入 YouTube Music 喜欢
+  - 收藏弹窗支持写入自己的 YT 歌单，也支持创建歌单
+  - 播放约 7 秒后上报 YouTube Music 播放历史
+  - 最近播放开始播放即记录，点击后把整段历史放入队列
+- **专辑与封面**
+  - YTM 歌曲缺少专辑 ID 时按视频 ID 自动反查
+  - 专辑曲目补全封面、歌手和专辑名
+  - 点歌时封面直接显示，代理/CORS 失败时保留兜底显示
 - **歌词**
   - 回退链：QQ 音乐 → 网易云 → LRCLIB → YouTube Music 文本
   - 按第一句歌词反查，按版本时长/标题选择原版 LRC
@@ -41,7 +50,7 @@
 
 ## 安装
 
-1. 下载本 Release 的 `Mineradio-2.2.1.2-Setup.exe`
+1. 下载本 Release 的 `Mineradio-2.2.2-Setup.exe`
 2. SmartScreen 提示时选择「更多信息 → 仍要运行」
 3. 按向导安装，桌面/开始菜单会生成 Mineradio 快捷方式
 
@@ -65,8 +74,7 @@ npm start
 
 - 设备码登录只能搜索/播放，读取音乐库和会员音质需要浏览器登录或 Cookie
 - YouTube 可能对部分出口 IP 触发 bot 校验；已加 VISIONOS 与尾部校验改善，但个别网络仍可能受限
-- 平台推荐里的 YouTube Music 仍标记为「未完成」，请先用「音乐发现」看 YT 推荐
-- 红心、收藏、评论、添加到歌单写回暂未实现
+- 红心、歌单和播放历史写回针对当前 YouTube Music 音源歌曲；其他平台歌曲仍使用原平台操作
 - 冷门纯音乐可能多个歌词源都没有歌词，仍会显示占位
 
 ## 版权与授权
@@ -79,5 +87,5 @@ npm start
 ## 校验
 
 ```text
-SHA256: 1491F49EEB7F92E38F6FF25DE2D855003663259F747793AFFA405C58F673938C
+SHA256: 27832C7819FE915531EFAB17B9E26DF299C11F365B835B6A4831B6EE576E91C1
 ```

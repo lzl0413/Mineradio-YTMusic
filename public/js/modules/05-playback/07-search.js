@@ -751,7 +751,9 @@ async function switchCurrentSongSource(provider) {
     }
     match.manualSourceSwitchFrom = currentProvider;
     match.manualSourceSwitchAt = Date.now();
-    fillSongPlaybackMetadata(match, previousSong, false);
+    if (typeof fillSongPlaybackMetadata === 'function') {
+      fillSongPlaybackMetadata(match, previousSong, false);
+    }
     playQueue[currentIdx] = hydrateCustomCover(match);
     closeControlSourceSwitcher();
     safeRenderQueuePanel('manual-source-switch', { scrollCurrent: miniQueueOpen });
@@ -1413,4 +1415,3 @@ async function doSearch(q, opts) {
 
 // ============================================================
 //  音频上下文 & 频谱分析
-

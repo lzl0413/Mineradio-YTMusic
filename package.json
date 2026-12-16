@@ -1,13 +1,13 @@
 {
   "name": "mineradio",
   "productName": "Mineradio",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "Windows 沉浸式音乐播放器，融合桌面模式、歌词舞台、粒子视觉和 3D 歌单架。",
   "author": "Mineradio",
   "license": "GPL-3.0-only",
   "main": "desktop/main.js",
   "private": true,
-  "shortVersionWindows": "2.2.1.2",
+  "shortVersionWindows": "2.2.2",
   "scripts": {
     "start": "electron .",
     "build:win": "electron-builder --win nsis",
@@ -17,7 +17,7 @@
   "build": {
     "appId": "com.mineradio.desktop",
     "productName": "Mineradio",
-    "buildVersion": "2.2.1.2",
+    "buildVersion": "2.2.2",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -74,23 +74,23 @@
       "uninstallerSidebar": "build/installerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp",
       "include": "build/installer.nsh",
-      "artifactName": "Mineradio-2.2.1.2-Setup.${ext}"
+      "artifactName": "Mineradio-2.2.2-Setup.${ext}"
     },
     "publish": [
       {
         "provider": "github",
-        "owner": "XxHuberrr",
-        "repo": "Mineradio"
+      "owner": "lzl0413",
+      "repo": "Mineradio-YTMusic"
       }
     ]
   },
   "mineradio": {
-    "displayVersion": "2.2.1.2",
+    "displayVersion": "2.2.2",
     "channel": "stable",
     "update": {
       "provider": "github",
-      "owner": "XxHuberrr",
-      "repo": "Mineradio",
+    "owner": "lzl0413",
+    "repo": "Mineradio-YTMusic",
       "preview": false,
       "preferMirrors": true,
       "mirrors": [

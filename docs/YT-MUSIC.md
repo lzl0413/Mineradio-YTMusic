@@ -1,6 +1,6 @@
 # YouTube Music 接入说明（Mineradio 增强版）
 
-> 本目录记录在 Mineradio 2.2.1.2 源码上新增 **YouTube Music** 平台接入的实现与使用方式。
+> 本目录记录在 Mineradio 2.2.2 源码上新增 **YouTube Music** 平台接入的实现与使用方式。
 > 该增强版是个人二创，不属于 Mineradio 官方发行版；原项目采用 GPL-3.0。
 
 ---
@@ -17,9 +17,11 @@
 | 播放 | ✅ | 走 Mineradio 现有播放链路，粒子/歌词/封面/节拍分析全部生效 |
 | 会员 256k 音质 | ✅ | 浏览器登录/Cookie + YouTube Music Premium 时优先 itag 141 |
 | 歌词 | ✅ | YouTube Music 歌词转成 LRC 时间轴；没有歌词时保持空歌词 |
-| 专辑详情 | ✅ | 歌曲详情页可按 YT Music 专辑打开 |
-| 红心 / 收藏 / 评论 | ❌ | 暂未实现写回，界面会提示该平台暂不支持 |
-| 添加到歌单 | ❌ | 同上 |
+| 专辑详情 | ✅ | 可按 YT Music 专辑打开；缺少专辑 ID 时按视频 ID 自动解析并补齐曲目封面 |
+| 红心 / 取消红心 | ✅ | 实时写入 YouTube Music 喜欢，并同步喜欢状态 |
+| 收藏到 YT 歌单 / 创建歌单 | ✅ | 可在收藏弹窗写入自己的 YouTube Music 歌单 |
+| 播放历史 | ✅ | 播放约 7 秒后上报 YouTube Music 播放历史 |
+| 评论 | ❌ | 暂未实现评论写回 |
 
 ![YouTube Music 登录面板](./assets/ytmusic/login-modal-ytmusic.png)
 
@@ -54,7 +56,7 @@ npm run build:win       # 生成 NSIS 安装包
 `dist/` 已被 `.gitignore` 忽略，不需要提交。运行源码需要 Node.js 20+（`youtubei.js` 为 ESM，
 主进程通过动态 `import()` 加载）。
 
-安装包 `dist/Mineradio-2.2.1.2-Setup.exe` 默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`
+安装包 `dist/Mineradio-2.2.2-Setup.exe` 默认安装到 `%LOCALAPPDATA%\Programs\Mineradio`
 （如果存在可用的 D–Z 盘则优先 `D:\Mineradio`），不会再写 `C:\Mineradio` 根目录。
 
 ---
