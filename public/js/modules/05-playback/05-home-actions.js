@@ -17,23 +17,33 @@ function songFromListenRecord(record) {
   };
 }
 async function playHomeRecent(record) {
-  record = record || homeListenSummary().recent;
+  var summary = homeListenSummary();
+  var history = (summary.recentHistory || []).slice(0, 80);
+  if (!history.length && record) history = [record];
+  record = record || history[0];
   if (!record) {
     showToast('还没有听歌记录');
     return;
   }
-  var song = songFromListenRecord(record);
-  if (!song || (!song.id && !song.mid)) {
+  var songs = history.map(songFromListenRecord).filter(function (song) { return song && (song.id || song.mid); });
+  if (!songs.length) {
     runHomeSearch(record.name || '');
     return;
   }
+  var start = 0;
+  if (record) {
+    var targetKey = record.key || record.id || '';
+    for (var i = 0; i < history.length; i++) {
+      if (targetKey && (history[i].key || history[i].id) === targetKey) { start = i; break; }
+    }
+  }
   activeRadioContext = null;
-  playQueue = [cloneSong(song)];
-  currentIdx = 0;
+  playQueue = songs.map(cloneSong);
+  currentIdx = Math.max(0, Math.min(songs.length - 1, start));
   safeRenderQueuePanel('home-recent-song');
   safeShelfRebuild('home-recent-song', true);
   forcePlaybackControlsInteractive();
-  await playQueueAt(0);
+  await playQueueAt(currentIdx);
 }
 function openHomeInsight() {
   var summary = homeListenSummary();

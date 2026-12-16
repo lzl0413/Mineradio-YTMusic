@@ -118,7 +118,9 @@ function albumDetailUrlForSong(song) {
   }
   if (provider === 'ytmusic') {
     var ytmusicAlbumId = song && (song.albumId || song.album_id || song.ytmusicAlbumId || '');
-    return ytmusicAlbumId ? '/api/ytmusic/album/detail?id=' + encodeURIComponent(ytmusicAlbumId) + '&limit=120' : '';
+    var ytmusicSongId = song && (song.videoId || song.ytmusicId || song.id || '');
+    if (ytmusicAlbumId) return '/api/ytmusic/album/detail?id=' + encodeURIComponent(ytmusicAlbumId) + '&limit=120';
+    return ytmusicSongId ? '/api/ytmusic/album/detail?songId=' + encodeURIComponent(ytmusicSongId) + '&limit=120' : '';
   }
   return '';
 }
@@ -239,7 +241,8 @@ function renderAlbumSongList(songs) {
   detailAlbumSongs = (songs || []).map(cloneSong);
   if (!detailAlbumSongs.length) return '<div class="detail-empty">暂无专辑曲目</div>';
   return '<div class="detail-scroll">' + detailAlbumSongs.map(function (s, i) {
-    var cover = songCoverSrc(s, 80);
+    var albumCover = detailAlbumContext && detailAlbumContext.album && detailAlbumContext.album.cover || '';
+    var cover = songCoverSrc(s, 80) || (albumCover ? coverUrlWithSize(albumCover, 80) : '');
     var coverHtml = cover ? '<img class="artist-song-cover" src="' + escHtml(cover) + '" alt="" onerror="this.style.opacity=0.18">' : '<div class="artist-song-cover"></div>';
     var actionsHtml = '<div class="artist-song-actions">' +
       '<button class="artist-song-action collect" type="button" title="收藏到歌单" aria-label="收藏到歌单" onclick="event.stopPropagation();collectAlbumDetailSong(' + i + ')">' + artistCollectTrayIconSvg() + '</button>' +
@@ -524,6 +527,14 @@ function openTrackDetailModal(type, songOverride) {
         var subEl = document.getElementById('album-detail-sub');
         if (titleEl && albumInfo.name) titleEl.textContent = albumInfo.name;
         if (subEl) subEl.textContent = (albumInfo.artist || song.artist || '未知歌手') + ' · ' + songSourceLabel(song);
+        if (albumInfo.id && !song.albumId) song.albumId = albumInfo.id;
+        if (albumInfo.name && (!song.album || song.album === '未知专辑')) song.album = albumInfo.name;
+        if (albumInfo.cover && !song.cover) song.cover = albumInfo.cover;
+        Array.prototype.forEach.call(body.querySelectorAll('.detail-k'), function (labelEl) {
+          if (labelEl.textContent !== '专辑') return;
+          var valueEl = labelEl.nextElementSibling;
+          if (valueEl && albumInfo.name) valueEl.textContent = albumInfo.name;
+        });
         var detailCover = body.querySelector('.detail-cover');
         var albumCover = albumInfo.cover || (songs[0] && songs[0].cover) || cover;
         if (detailCover && albumCover) {
@@ -1197,10 +1208,15 @@ var SONG_ACCOUNT_ACTION_ADAPTERS = {
   ytmusic: {
     provider: 'ytmusic',
     label: 'YouTube Music',
-    like: false,
-    collect: false,
-    createPlaylist: false,
-    readOnly: true
+    like: true,
+    collect: true,
+    createPlaylist: true,
+    likeCheckUrl: '/api/ytmusic/song/like/check',
+    likeCheckParam: 'ids',
+    likeUrl: '/api/ytmusic/song/like',
+    playlistAddUrl: '/api/ytmusic/playlist/add-song',
+    playlistCreateUrl: '/api/ytmusic/playlist/create',
+    playlistTracksUrl: '/api/ytmusic/playlist/tracks'
   }
 };
 function songAccountProvider(song) {
@@ -1502,7 +1518,9 @@ function renderCollectModal() {
   var canWritePlatform = !!(adapter && adapter.collect && adapter.playlistAddUrl && isSongAccountLoggedIn(provider));
   if (canWritePlatform) {
     var mine = userPlaylists.filter(function (pl) {
-      return playlistAccountProvider(pl) === provider && !pl.subscribed && !pl.virtual;
+      var plId = String(pl && (pl.id || pl.playlistId) || '');
+      var ownYtPlaylist = provider === 'ytmusic' && /^(PL|FL|WL)/i.test(plId) && !/^(LM|RD|OLAK)/i.test(plId);
+      return playlistAccountProvider(pl) === provider && !pl.virtual && (ownYtPlaylist || !pl.subscribed);
     });
     if (mine.length) {
       html += '<div class="collect-section-title secondary"><span>同步到' + escHtml(adapter.label) + '</span><small>写入当前平台账号</small></div>' + mine.map(function (pl) {
@@ -1642,6 +1660,23 @@ async function addCollectTargetToPlaylist(pid) {
   }
 }
 function cloneSong(song) { return hydrateCustomCover(Object.assign({}, song)); }
+function fillSongPlaybackMetadata(target, source, overwriteCover) {
+  if (!target || !source) return target;
+  var keys = [
+    'cover', 'picUrl', 'albumCover', 'album_cover', 'coverUrl', 'thumbnail',
+    'album', 'albumId', 'album_id', 'albumMid', 'albummid', 'artist', 'artists',
+    'duration', 'durationMs', 'dt', 'hasLyric', 'fee', 'vipRequired', 'year'
+  ];
+  keys.forEach(function (key) {
+    if (source[key] == null || source[key] === '') return;
+    if (key === 'cover' && overwriteCover) {
+      target[key] = source[key];
+      return;
+    }
+    if (target[key] == null || target[key] === '') target[key] = source[key];
+  });
+  return hydrateCustomCover(target);
+}
 function avatarSrc(url) {
   if (!url) return '';
   return coverProxySrc(url, true);

@@ -323,6 +323,11 @@ function updateFullscreenDiyPeekFromPointer(x, y) {
   var hitBottom = Math.max(rect.top + rect.height, anchorRect.bottom) + 16;
   var active = x >= hitLeft && x <= hitRight && y >= hitTop && y <= hitBottom;
   document.body.classList.toggle('fullscreen-diy-peek', active);
+  // Keep the hidden account capsule and the fullscreen DIY control in the
+  // same reveal cycle: hovering either region reveals both, leaving hides both.
+  if (document.body.classList.contains('user-capsule-auto-hide')) {
+    document.body.classList.toggle('user-capsule-peek', active);
+  }
 }
 function isDiyMode() {
   return !!diyPlayerMode;

@@ -119,6 +119,12 @@ const {
   logoutYtmusic,
   handleYtmusicSearch,
   handleYtmusicHomeFeed,
+  handleYtmusicPlatformFeed,
+  handleYtmusicLike,
+  handleYtmusicLikeCheck,
+  handleYtmusicPlaylistAdd,
+  handleYtmusicPlaylistCreate,
+  handleYtmusicHistoryReport,
   handleYtmusicUserPlaylists,
   handleYtmusicPlaylistTracks,
   handleYtmusicAlbumDetail,
@@ -5081,31 +5087,47 @@ async function fetchNeteaseLyricForYtmusic(name, artist, lyricLine, durationMs) 
 // LRCLIB (lrclib.net): free public database of time-synced LRC lyrics.
 // Used when QQ / NetEase have no match, so lyrics still appear line by line
 // instead of YouTube Music's untimed text block.
-async function fetchLrclibLyricForYtmusic(name, artist, durationMs) {
+async function fetchLrclibLyricForYtmusic(name, artist, durationMs, matchLine) {
   const title = String(name || '').trim();
   if (!title) return null;
   const cacheKey = 'lrclib|' + (title + '|' + String(artist || '')).toLowerCase();
   const cached = ytmusicLyricFallbackCache.get(cacheKey);
   if (cached && Date.now() - cached.at < YTMUSIC_LYRIC_FALLBACK_TTL_MS) return cached.value;
   const durationSec = durationMs > 0 ? Math.round(durationMs / 1000) : 0;
-  const query = new URLSearchParams({ track_name: title });
-  if (artist) query.set('artist_name', String(artist).trim());
   let value = null;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    let list = [];
-    try {
-      const response = await fetch('https://lrclib.net/api/search?' + query.toString(), {
-        headers: { 'user-agent': 'Mineradio-YTMusic (personal desktop player)' },
-        signal: controller.signal,
-      });
-      if (response.ok) list = await response.json();
-    } finally {
-      clearTimeout(timer);
+    async function searchLrclib(query) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch('https://lrclib.net/api/search?' + query.toString(), {
+          headers: { 'user-agent': 'Mineradio-YTMusic (personal desktop player)' },
+          signal: controller.signal,
+        });
+        return response.ok ? await response.json() : [];
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    const query = new URLSearchParams({ track_name: title });
+    if (artist) query.set('artist_name', String(artist).trim());
+    let list = await searchLrclib(query);
+    // LRCLIB stores simplified Chinese names (周杰伦), while YouTube may
+    // return traditional names (周杰倫). Retry by title alone and let the
+    // duration / first-line checks choose the right version.
+    if ((!Array.isArray(list) || !list.length) && artist) {
+      query.delete('artist_name');
+      list = await searchLrclib(query);
     }
     const synced = (Array.isArray(list) ? list : []).filter((item) => item && item.syncedLyrics && !item.instrumental && lyricLanguageMatchesRequest(title, artist, item.syncedLyrics));
+    const firstLineScore = (item) => {
+      if (!matchLine) return 0;
+      const firstLine = extractFirstLyricLine(item.syncedLyrics);
+      return firstLine ? lyricLineSimilarity(matchLine, firstLine) : 0;
+    };
     synced.sort((a, b) => {
+      const scoreDiff = firstLineScore(b) - firstLineScore(a);
+      if (Math.abs(scoreDiff) > 0.06) return scoreDiff;
       const da = durationSec ? Math.abs((Number(a.duration) || 0) - durationSec) : 0;
       const db = durationSec ? Math.abs((Number(b.duration) || 0) - durationSec) : 0;
       return da - db;
@@ -6167,6 +6189,76 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pn === '/api/ytmusic/platform') {
+    try {
+      const limit = Math.max(4, Math.min(30, parseInt(url.searchParams.get('limit') || '18', 10) || 18));
+      sendJSON(res, await handleYtmusicPlatformFeed(limit));
+    } catch (err) {
+      console.error('[YtmusicPlatform]', err);
+      sendJSON(res, { provider: 'ytmusic', songs: [], total: 0, error: err.message, message: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/song/like') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      const id = body.id || url.searchParams.get('id') || '';
+      const like = body.like != null ? !!body.like : String(url.searchParams.get('like') || '1') !== '0';
+      sendJSON(res, await handleYtmusicLike(id, like));
+    } catch (err) {
+      console.error('[YtmusicLike]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, success: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/song/like/check') {
+    try {
+      const ids = url.searchParams.get('ids') || url.searchParams.get('id') || '';
+      sendJSON(res, await handleYtmusicLikeCheck(ids));
+    } catch (err) {
+      console.error('[YtmusicLikeCheck]', err);
+      sendJSON(res, { provider: 'ytmusic', liked: {}, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/playlist/add-song') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      const pid = body.pid || body.playlistId || url.searchParams.get('pid') || '';
+      const id = body.id || body.ids || url.searchParams.get('id') || '';
+      sendJSON(res, await handleYtmusicPlaylistAdd(pid, id));
+    } catch (err) {
+      console.error('[YtmusicPlaylistAdd]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, success: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/playlist/create') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      sendJSON(res, await handleYtmusicPlaylistCreate(body.name || body.title || url.searchParams.get('name') || '', body.id || ''));
+    } catch (err) {
+      console.error('[YtmusicPlaylistCreate]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, success: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/ytmusic/history/report') {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      sendJSON(res, await handleYtmusicHistoryReport(body.id || url.searchParams.get('id') || ''));
+    } catch (err) {
+      console.error('[YtmusicHistory]', err);
+      sendJSON(res, { provider: 'ytmusic', ok: false, error: err.message }, 500);
+    }
+    return;
+  }
+
   if (pn === '/api/ytmusic/user/playlists') {
     try {
       sendJSON(res, await handleYtmusicUserPlaylists());
@@ -6193,7 +6285,8 @@ const server = http.createServer(async (req, res) => {
   if (pn === '/api/ytmusic/album/detail') {
     try {
       const id = url.searchParams.get('id') || url.searchParams.get('albumId') || '';
-      sendJSON(res, await handleYtmusicAlbumDetail(id));
+      const songId = url.searchParams.get('songId') || url.searchParams.get('videoId') || '';
+      sendJSON(res, await handleYtmusicAlbumDetail(id, Number(url.searchParams.get('limit')) || 120, songId));
     } catch (err) {
       console.error('[YtmusicAlbum]', err);
       sendJSON(res, { provider: 'ytmusic', album: null, songs: [], error: err.message, message: err.message }, 500);
@@ -6222,6 +6315,8 @@ const server = http.createServer(async (req, res) => {
       if (duration > 0 && duration < 1000) duration *= 1000;
       const name = url.searchParams.get('name') || '';
       const artist = url.searchParams.get('artist') || '';
+      const requestedSourceRaw = String(url.searchParams.get('source') || 'auto').toLowerCase();
+      const requestedSource = ['auto', 'qq', 'netease', 'lrclib', 'ytmusic'].includes(requestedSourceRaw) ? requestedSourceRaw : 'auto';
       let result = await handleYtmusicLyric(id, duration);
       const lyricLine = extractFirstLyricLine(result.raw || result.lyric);
       if (name || lyricLine) {
@@ -6235,17 +6330,20 @@ const server = http.createServer(async (req, res) => {
           }
           return true;
         };
+        const shouldTrySource = (source) => requestedSource === 'auto' || requestedSource === source;
         let fallback = null;
         let fallbackSource = '';
-        const qqFallback = name ? await fetchQQLyricForYtmusic(name, artist, duration).catch((err) => {
-          console.warn('[YtmusicQQFallback]', err && err.message);
-          return null;
-        }) : null;
-        if (usableFallback(qqFallback)) {
-          fallback = qqFallback;
-          fallbackSource = 'qq-fallback';
+        if (requestedSource !== 'ytmusic' && shouldTrySource('qq') && name) {
+          const qqFallback = await fetchQQLyricForYtmusic(name, artist, duration).catch((err) => {
+            console.warn('[YtmusicQQFallback]', err && err.message);
+            return null;
+          });
+          if (usableFallback(qqFallback)) {
+            fallback = qqFallback;
+            fallbackSource = 'qq-fallback';
+          }
         }
-        if (!fallback) {
+        if (requestedSource !== 'ytmusic' && !fallback && shouldTrySource('netease')) {
           const neteaseFallback = await fetchNeteaseLyricForYtmusic(name, artist, lyricLine, duration).catch((err) => {
             console.warn('[YtmusicLyricFallback]', err && err.message);
             return null;
@@ -6255,8 +6353,8 @@ const server = http.createServer(async (req, res) => {
             fallbackSource = 'netease-fallback';
           }
         }
-        if (!fallback) {
-          const lrclibFallback = await fetchLrclibLyricForYtmusic(name, artist, duration).catch(() => null);
+        if (requestedSource !== 'ytmusic' && !fallback && shouldTrySource('lrclib')) {
+          const lrclibFallback = await fetchLrclibLyricForYtmusic(name, artist, duration, lyricLine).catch(() => null);
           if (usableFallback(lrclibFallback)) {
             fallback = lrclibFallback;
             fallbackSource = 'lrclib-fallback';
@@ -7340,7 +7438,20 @@ const server = http.createServer(async (req, res) => {
         res.end('Invalid cover url');
         return;
       }
-      const resp = await fetch(coverUrl, { headers: { 'User-Agent': UA, 'Referer': 'https://music.163.com/' } });
+      let coverHost = '';
+      try { coverHost = new URL(coverUrl).hostname.toLowerCase(); } catch (_) { }
+      let coverReferer = 'https://music.163.com/';
+      if (/(^|\.)(y\.qq\.com|qq\.com|gtimg\.cn)$/.test(coverHost)) coverReferer = 'https://y.qq.com/';
+      else if (/(^|\.)(googleusercontent\.com|ggpht\.com|ytimg\.com|youtube\.com)$/.test(coverHost)) coverReferer = 'https://music.youtube.com/';
+      else if (/(^|\.)(scdn\.co|spotify\.com)$/.test(coverHost)) coverReferer = 'https://open.spotify.com/';
+      else if (/(^|\.)(douyinpic\.com|douyin\.com|qishui\.com)$/.test(coverHost)) coverReferer = 'https://www.douyin.com/';
+      else if (/(^|\.)kugou\.com$/.test(coverHost)) coverReferer = 'https://www.kugou.com/';
+      const resp = await fetch(coverUrl, {
+        headers: {
+          'User-Agent': UA,
+          'Referer': coverReferer,
+        },
+      });
       const ct  = resp.headers.get('content-type') || 'image/jpeg';
       const cl  = resp.headers.get('content-length');
       const hdr = {
@@ -7354,7 +7465,7 @@ const server = http.createServer(async (req, res) => {
       const reader = resp.body.getReader();
       while (true) { const c = await reader.read(); if (c.done) break; res.write(c.value); }
       res.end();
-    } catch (err) { console.error('[Cover]', err); res.writeHead(500); res.end(); }
+    } catch (err) { console.error('[Cover]', err); res.writeHead(500, { 'Access-Control-Allow-Origin': '*' }); res.end(); }
     return;
   }
 

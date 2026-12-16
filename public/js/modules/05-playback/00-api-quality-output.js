@@ -212,29 +212,15 @@ function actualAudioQualityBadgeValue(data) {
   if (br > 0) return Math.round(br / 1000) + 'K';
   return '';
 }
+var currentResolvedQualityLabel = '';
 function clearActualQualityBadge() {
-  var badge = document.getElementById('actual-quality-badge');
-  if (!badge) return;
-  badge.hidden = true;
-  badge.textContent = '';
-  badge.classList.remove('is-256', 'is-low');
-  badge.title = '';
+  currentResolvedQualityLabel = '';
+  if (typeof updatePlaybackQualityUi === 'function') updatePlaybackQualityUi();
 }
 function updateActualQualityBadge(data, provider) {
-  var badge = document.getElementById('actual-quality-badge');
-  if (!badge) return;
   var value = actualAudioQualityBadgeValue(data);
-  if (!value) {
-    clearActualQualityBadge();
-    return;
-  }
-  badge.hidden = false;
-  badge.textContent = value;
-  badge.classList.toggle('is-256', value === '256K');
-  badge.classList.toggle('is-low', value !== '256K');
-  var br = Number(data && data.br) || 0;
-  badge.title = '实际播放音质: ' + value + (br ? ' · ' + Math.round(br / 1000) + ' kbps' : '') +
-    (provider ? ' · ' + playbackQualityLabel(data && data.level || 'hires', provider) : '');
+  currentResolvedQualityLabel = value || '';
+  if (typeof updatePlaybackQualityUi === 'function') updatePlaybackQualityUi();
 }
 function readPlaybackQualityPreference() {
   var fallback = {
@@ -285,16 +271,28 @@ function updatePlaybackQualityUi() {
   playbackQuality = currentQuality;
   var label = document.getElementById('quality-btn-label');
   var btn = document.getElementById('quality-btn');
+  var wrap = document.getElementById('quality-control');
   var list = document.getElementById('quality-option-list');
   var canUseSvip = provider === 'netease' && hasProviderSvip('netease', loginStatus);
   var displayQuality = provider === 'netease' && effectiveQuality === 'jymaster' && !canUseSvip ? 'hires' : effectiveQuality;
-  if (label) label.textContent = playbackQualityShortLabel(displayQuality, provider);
+  var options = playbackQualityOptions(provider);
+  var selectable = options.length > 1;
+  if (label) label.textContent = currentResolvedQualityLabel || playbackQualityShortLabel(displayQuality, provider);
   var qualityProviderTitle = provider === 'spotify' ? 'Spotify 匹配源: ' : (provider === 'qishui' ? '汽水音质: ' : (provider === 'qq' ? 'QQ 音质: ' : (provider === 'kugou' ? '酷狗音质: ' : '网易云音质: ')));
-  if (btn) btn.title = qualityProviderTitle + playbackQualityLabel(displayQuality, provider) +
-    (provider === 'netease' && currentQuality === 'jymaster' && !canUseSvip ? ' · 超清母带需网易云 SVIP' : '');
-  if (btn && runtimeCapQuality) btn.title += ' | 当前歌曲最高: ' + playbackQualityLabel(runtimeCapQuality, provider);
+  if (btn) {
+    btn.disabled = !selectable;
+    btn.classList.toggle('quality-static', !selectable);
+    btn.title = (currentResolvedQualityLabel ? '实际播放音质: ' + currentResolvedQualityLabel + ' · ' : '') +
+      qualityProviderTitle + playbackQualityLabel(displayQuality, provider) +
+      (provider === 'netease' && currentQuality === 'jymaster' && !canUseSvip ? ' · 超清母带需网易云 SVIP' : '');
+    if (runtimeCapQuality) btn.title += ' | 当前歌曲最高: ' + playbackQualityLabel(runtimeCapQuality, provider);
+  }
+  if (wrap) {
+    wrap.classList.toggle('quality-static', !selectable);
+    if (!selectable) wrap.classList.remove('open');
+  }
   if (list) {
-    list.innerHTML = playbackQualityOptions(provider).map(function (item) {
+    list.innerHTML = options.map(function (item) {
       var capLocked = playbackQualityAboveCap(item.key, provider, runtimeCapQuality);
       var locked = !!(item.svip && !canUseSvip) || capLocked;
       return '<button class="quality-option' + (item.svip ? ' svip-only' : '') + (capLocked ? ' cap-locked' : '') + (locked ? ' locked' : '') + '" data-quality="' + item.key + '" data-svip="' + (item.svip ? '1' : '0') + '" ' + (locked ? 'disabled ' : '') + 'onclick="setPlaybackQuality(\'' + item.key + '\')"><span>' + escHtml(item.title) + '</span><small>' + escHtml(capLocked ? ('当前最高 ' + playbackQualityLabel(runtimeCapQuality, provider)) : item.sub) + '</small></button>';
@@ -369,13 +367,14 @@ function toggleQualityPanel(e) {
   if (e) e.stopPropagation();
   var wrap = document.getElementById('quality-control');
   if (wrap) {
+    if (wrap.classList.contains('quality-static')) return;
     wrap.classList.toggle('open');
   }
 }
 function bindQualityControl() {
   var wrap = document.getElementById('quality-control');
   if (wrap) {
-    wrap.addEventListener('mouseenter', function () { wrap.classList.add('open'); });
+    wrap.addEventListener('mouseenter', function () { if (!wrap.classList.contains('quality-static')) wrap.classList.add('open'); });
     wrap.addEventListener('mouseleave', function () { setTimeout(function () { if (!wrap.matches(':hover')) wrap.classList.remove('open'); }, 260); });
   }
   document.addEventListener('click', function (e) {

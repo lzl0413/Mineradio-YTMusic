@@ -263,7 +263,7 @@
               <span class="home-ranking-entry-copy">
                 <span class="home-insight-kicker">PLATFORM PICKS · 平台推荐</span>
                 <span class="home-ranking-entry-title">推荐电台 / 歌单</span>
-                <span class="home-ranking-entry-sub">网易云 / 汽水 / QQ / 酷狗平台推荐；YouTube Music 即将上线</span>
+                <span class="home-ranking-entry-sub">网易云 / 汽水 / QQ / 酷狗平台推荐；YouTube Music 老歌重温</span>
               </span>
               <span class="home-radio-entry-art" aria-hidden="true"><i></i><i></i></span>
               <span class="home-next-arrow" aria-hidden="true">›</span>
@@ -292,7 +292,7 @@
         </div>
         <div id="home-platform-recommend-tabs" class="home-platform-recommend-tabs" role="tablist"
           aria-label="推荐平台">
-          <button type="button" role="tab" data-home-recommend-source="ytmusic" aria-selected="true">YT<span class="home-platform-recommend-wip">未完成</span></button>
+          <button type="button" role="tab" data-home-recommend-source="ytmusic" aria-selected="true">YT</button>
           <button type="button" role="tab" data-home-recommend-source="netease" aria-selected="false">网易云</button>
           <button type="button" role="tab" data-home-recommend-source="qishui" aria-selected="false">汽水</button>
           <button type="button" role="tab" data-home-recommend-source="qq" aria-selected="false">QQ</button>
@@ -1336,8 +1336,11 @@
             <div class="control-meta">
               <div id="control-title" class="control-title" onclick="openTrackDetailModal('song')" title="歌曲详情">
                 <span id="control-title-text" class="control-title-text"></span>
+              </div>
+              <div class="control-subline">
+                <div id="control-artist" class="control-artist" onclick="openTrackDetailModal('artist')" title="歌手详情">
+                </div>
                 <span id="control-title-badges" class="control-title-badges"></span>
-                <span id="actual-quality-badge" class="actual-quality-badge" hidden></span>
                 <div id="quality-control" class="quality-control control-quality-chip">
                   <button id="quality-btn" class="ctrl-btn quality-pill" onclick="toggleQualityPanel(event)" title="Quality"><span
                       id="quality-btn-label">SQ</span></button>
@@ -1345,8 +1348,6 @@
                     <div id="quality-option-list" class="quality-option-list"></div>
                   </div>
                 </div>
-              </div>
-              <div id="control-artist" class="control-artist" onclick="openTrackDetailModal('artist')" title="歌手详情">
               </div>
             </div>
           </div>

@@ -22,6 +22,23 @@ function saveCustomCoverMap() {
     return false;
   }
 }
+function normalizeCoverUrl(url) {
+  url = String(url == null ? '' : url).trim();
+  if (!url) return '';
+  if (/^\/\//.test(url)) return 'https:' + url;
+  if (/^(https?:|data:image\/|blob:|mineradio-local:\/\/)/i.test(url)) return url;
+  try {
+    if (url.charAt(0) === '/' && location && location.origin) return location.origin + url;
+  } catch (_error) { }
+  return url;
+}
+function songCoverUrl(song) {
+  if (!song) return '';
+  return normalizeCoverUrl(
+    song.cover || song.picUrl || song.albumCover || song.album_cover || song.coverUrl ||
+    song.thumbnail || (song.album && (song.album.cover || song.album.picUrl)) || ''
+  );
+}
 function isInlineCoverSrc(src) {
   return typeof src === 'string' && (
     /^data:image\//i.test(src) ||
@@ -33,12 +50,14 @@ function isProxyableCoverUrl(url) {
   return /^https?:\/\//i.test(String(url || ''));
 }
 function coverProxySrc(url, cacheBust) {
+  url = normalizeCoverUrl(url);
   if (!url) return '';
   if (isInlineCoverSrc(url)) return url;
   if (!isProxyableCoverUrl(url)) return '';
   return '/api/cover?url=' + encodeURIComponent(url) + (cacheBust ? '&v=' + Date.now() : '');
 }
 function coverUrlWithSize(url, size) {
+  url = normalizeCoverUrl(url);
   if (!url || isInlineCoverSrc(url) || !/^https?:\/\//i.test(url)) return url || '';
   if (!size) return url;
   // YouTube Music / Google 封面：尺寸写在网址里（=w120-h120 或 =s120），直接改成想要的大小
@@ -49,9 +68,16 @@ function coverUrlWithSize(url, size) {
     if (url.indexOf('=') < 0) return url + '=w' + px + '-h' + px;
     return url;
   }
-  var param = 'param=' + size + 'y' + size;
-  if (/[?&]param=\d+y\d+/i.test(url)) return url.replace(/([?&])param=\d+y\d+/i, '$1' + param);
-  return url + (url.indexOf('?') >= 0 ? '&' : '?') + param;
+  // Only NetEase's image CDN understands the legacy ?param=NyN resize syntax.
+  // Appending it to signed/other CDN URLs can make a valid cover fail during playback.
+  var host = '';
+  try { host = new URL(url).hostname; } catch (_error) { }
+  if (/126\.net$/i.test(host)) {
+    var param = 'param=' + size + 'y' + size;
+    if (/[?&]param=\d+y\d+/i.test(url)) return url.replace(/([?&])param=\d+y\d+/i, '$1' + param);
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + param;
+  }
+  return url;
 }
 function songCustomCoverKey(song) {
   if (!song) return '';
@@ -81,7 +107,7 @@ function hydrateCustomCover(song) {
 function songCoverSrc(song, size) {
   var custom = getCustomCoverForSong(song);
   if (custom) return custom;
-  return song && song.cover ? coverUrlWithSize(song.cover, size) : '';
+  return songCoverUrl(song) ? coverUrlWithSize(songCoverUrl(song), size) : '';
 }
 function cssImageUrl(url) {
   return String(url || '').replace(/\\/g, '\\\\').replace(/"/g, '%22');

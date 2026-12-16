@@ -6,6 +6,13 @@ var searchProviderNotice = '';
 var SEARCH_HISTORY_STORE_KEY = 'mineradio-search-history';
 var SEARCH_HISTORY_STORE_VERSION = 3;
 var SEARCH_HISTORY_MODES = ['song', 'netease', 'qq', 'kugou', 'qishui', 'ytmusic', 'podcast'];
+var SEARCH_MODE_STORE_KEY = 'mineradio-search-mode-v1';
+(function restoreSearchModePreference() {
+  try {
+    var saved = localStorage.getItem(SEARCH_MODE_STORE_KEY);
+    if (SEARCH_HISTORY_MODES.indexOf(saved) !== -1) searchMode = saved;
+  } catch (_) {}
+})();
 var MUSIC_SEARCH_INITIAL_VISIBLE = 18;
 var MUSIC_SEARCH_APPEND_BATCH = 14;
 var MUSIC_SEARCH_MAX_RESULTS = 180;
@@ -209,6 +216,7 @@ function setSearchMode(mode) {
   mode = (mode === 'podcast' || mode === 'netease' || mode === 'qq' || mode === 'kugou' || mode === 'qishui' || mode === 'ytmusic') ? mode : 'song';
   if (searchMode === mode) return;
   searchMode = mode;
+  try { localStorage.setItem(SEARCH_MODE_STORE_KEY, mode); } catch (_) {}
   updateSearchModeTabs();
   clearSearchResults();
   var searchArea = document.getElementById('search-area');
@@ -460,6 +468,84 @@ function songSourceTagHtml(song, opts) {
   }
   return '<span class="tag-source ' + key + '">' + label + '</span>';
 }
+function lyricSourceTagHtml(song) {
+  if (!song || songProviderKey(song) !== 'ytmusic') return '';
+  var pref = typeof lyricSourcePreferenceForSong === 'function' ? lyricSourcePreferenceForSong(song) : 'auto';
+  var opt = (typeof lyricSourceOption === 'function' && typeof LYRIC_SOURCE_OPTIONS !== 'undefined') ? lyricSourceOption(pref) : { label: 'Auto' };
+  return '<button type="button" class="tag-source lyric lyric-source-chip" title="歌词源: ' + escHtml(opt.label) + '" aria-haspopup="true" onclick="toggleLyricSourceSwitcher(event)">LY</button>';
+}
+var lyricSourceSwitcherState = { open: false, anchor: null };
+function ensureLyricSourceSwitcher() {
+  var el = document.getElementById('lyric-source-switcher');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'lyric-source-switcher';
+  el.className = 'control-source-switcher lyric-source-switcher';
+  el.setAttribute('role', 'menu');
+  el.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.body.appendChild(el);
+  return el;
+}
+function positionLyricSourceSwitcher(anchor) {
+  var el = ensureLyricSourceSwitcher();
+  anchor = anchor || lyricSourceSwitcherState.anchor;
+  if (!anchor || !anchor.getBoundingClientRect) return;
+  var rect = anchor.getBoundingClientRect();
+  var width = Math.min(276, window.innerWidth - 24);
+  el.style.width = width + 'px';
+  el.style.left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left + rect.width / 2 - width / 2)) + 'px';
+  el.style.bottom = Math.max(18, window.innerHeight - rect.top + 10) + 'px';
+}
+function closeLyricSourceSwitcher() {
+  var el = document.getElementById('lyric-source-switcher');
+  lyricSourceSwitcherState.open = false;
+  lyricSourceSwitcherState.anchor = null;
+  if (el) el.classList.remove('show');
+}
+function renderLyricSourceSwitcher() {
+  var el = ensureLyricSourceSwitcher();
+  var currentSong = typeof currentControlSong === 'function' ? currentControlSong() : null;
+  var current = typeof lyricSourcePreferenceForSong === 'function' ? lyricSourcePreferenceForSong(currentSong) : 'auto';
+  el.innerHTML =
+    '<div class="control-source-switcher-head"><span>歌词源</span><small>仅当前歌曲</small></div>' +
+    '<div class="control-source-options">' +
+    LYRIC_SOURCE_OPTIONS.map(function (option) {
+      var active = option.key === current;
+      return '<button type="button" class="control-source-option' + (active ? ' active' : '') + '" data-lyric-source="' + option.key + '" onclick="selectLyricSource(\'' + option.key + '\')">' +
+        '<span class="tag-source lyric">' + (option.key === 'auto' ? 'A' : option.key === 'ytmusic' ? 'Y' : option.key === 'netease' ? 'N' : option.key.toUpperCase()) + '</span>' +
+        '<span class="control-source-option-title">' + escHtml(option.label) + '</span>' +
+        '<small>' + escHtml(option.desc) + '</small>' +
+        '</button>';
+    }).join('') +
+    '</div>';
+  positionLyricSourceSwitcher();
+}
+function toggleLyricSourceSwitcher(event) {
+  if (event) event.stopPropagation();
+  var el = ensureLyricSourceSwitcher();
+  if (lyricSourceSwitcherState.open) { closeLyricSourceSwitcher(); return; }
+  lyricSourceSwitcherState.open = true;
+  lyricSourceSwitcherState.anchor = event && event.currentTarget ? event.currentTarget : null;
+  renderLyricSourceSwitcher();
+  el.classList.add('show');
+}
+function selectLyricSource(source) {
+  if (typeof setLyricSourcePreference !== 'function') return;
+  var song = typeof currentControlSong === 'function' ? currentControlSong() : null;
+  setLyricSourcePreference(source, { song: song, reload: true });
+  closeLyricSourceSwitcher();
+  if (typeof updateControlTrackInfo === 'function') updateControlTrackInfo(song || {});
+  if (typeof showToast === 'function') showToast('歌词源: ' + lyricSourceOption(source).label);
+}
+document.addEventListener('click', function (e) {
+  var panel = document.getElementById('lyric-source-switcher');
+  if (!lyricSourceSwitcherState.open || !panel || panel.contains(e.target)) return;
+  if (e.target && e.target.closest && e.target.closest('.lyric-source-chip')) return;
+  closeLyricSourceSwitcher();
+});
+window.addEventListener('resize', function () {
+  if (lyricSourceSwitcherState.open) positionLyricSourceSwitcher();
+});
 var controlSourceSwitcherState = { open: false, loading: false, requestId: 0, anchor: null };
 function controlSourceProviders() {
   return [
@@ -665,6 +751,7 @@ async function switchCurrentSongSource(provider) {
     }
     match.manualSourceSwitchFrom = currentProvider;
     match.manualSourceSwitchAt = Date.now();
+    fillSongPlaybackMetadata(match, previousSong, false);
     playQueue[currentIdx] = hydrateCustomCover(match);
     closeControlSourceSwitcher();
     safeRenderQueuePanel('manual-source-switch', { scrollCurrent: miniQueueOpen });

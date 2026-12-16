@@ -9,6 +9,70 @@ var lyricQueuePrefetchTimer = 0;
 var lyricQueuePrefetchToken = 0;
 var lyricQueuePrefetchBusy = false;
 var lyricQueuePrefetchKeys = {};
+var LYRIC_SOURCE_STORE_KEY = 'mineradio-lyric-source-v2';
+var LYRIC_SOURCE_OPTIONS = [
+  { key: 'auto', label: '自动', desc: 'QQ → 网易云 → LRCLIB' },
+  { key: 'qq', label: 'QQ 音乐', desc: '只用 QQ 音乐 LRC' },
+  { key: 'netease', label: '网易云', desc: '只用网易云 LRC' },
+  { key: 'lrclib', label: 'LRCLIB', desc: '只用 LRCLIB' },
+  { key: 'ytmusic', label: 'YT 原文', desc: '只用 YouTube Music 文本' }
+];
+function normalizeLyricSource(value) {
+  value = String(value || '').toLowerCase();
+  return LYRIC_SOURCE_OPTIONS.some(function (item) { return item.key === value; }) ? value : 'auto';
+}
+var lyricSourcePreferences = {};
+try {
+  var savedLyricSources = JSON.parse(localStorage.getItem(LYRIC_SOURCE_STORE_KEY) || '{}');
+  if (savedLyricSources && typeof savedLyricSources === 'object' && !Array.isArray(savedLyricSources)) {
+    Object.keys(savedLyricSources).forEach(function (key) {
+      var value = normalizeLyricSource(savedLyricSources[key]);
+      if (value !== 'auto') lyricSourcePreferences[key] = value;
+    });
+  }
+} catch (_) {}
+function lyricSourceSongKey(song) {
+  if (!song) return '';
+  var provider = typeof songProviderKey === 'function' ? songProviderKey(song) : (song.provider || song.source || 'netease');
+  var id = song.videoId || song.ytmusicId || song.id || song.mid || song.songmid || song.hash || '';
+  var name = song.name || song.title || '';
+  var artist = song.artist || song.singer || '';
+  if (!id && !name) return '';
+  return [provider, id || name, name, artist].join('|').slice(0, 320);
+}
+function lyricSourcePreferenceForSong(song) {
+  if (!song) return 'auto';
+  var key = lyricSourceSongKey(song);
+  return key ? normalizeLyricSource(lyricSourcePreferences[key] || 'auto') : 'auto';
+}
+function lyricSourceOption(key) {
+  key = normalizeLyricSource(key);
+  for (var i = 0; i < LYRIC_SOURCE_OPTIONS.length; i++) {
+    if (LYRIC_SOURCE_OPTIONS[i].key === key) return LYRIC_SOURCE_OPTIONS[i];
+  }
+  return LYRIC_SOURCE_OPTIONS[0];
+}
+function setLyricSourcePreference(value, opts) {
+  opts = opts || {};
+  var next = normalizeLyricSource(value);
+  var song = opts.song || (typeof currentLyricSong === 'function' ? currentLyricSong() : null);
+  var key = lyricSourceSongKey(song);
+  if (key) {
+    if (next === 'auto') delete lyricSourcePreferences[key];
+    else lyricSourcePreferences[key] = next;
+    try { localStorage.setItem(LYRIC_SOURCE_STORE_KEY, JSON.stringify(lyricSourcePreferences)); } catch (_) {}
+  }
+  if (opts.reload) reloadCurrentLyricsForSource(song);
+  return next;
+}
+function reloadCurrentLyricsForSource(song) {
+  song = song || (typeof currentLyricSong === 'function' ? currentLyricSong() : null);
+  if (!song) return false;
+  var token = typeof trackSwitchToken !== 'undefined' ? trackSwitchToken : 0;
+  fetchLyric(song, token, 0);
+  if (typeof updateControlTrackInfo === 'function') updateControlTrackInfo(song);
+  return true;
+}
 function lyricTranslationTextFromAliases(source) {
   source = source || {};
   return source.tlyric || source.trans || source.translatedLyric || source.translation || source.translated_lyric || '';
@@ -16,6 +80,8 @@ function lyricTranslationTextFromAliases(source) {
 function lyricEndpointForSong(songOrId) {
   var song = (songOrId && typeof songOrId === 'object') ? songOrId : null;
   var provider = song ? songProviderKey(song) : 'netease';
+  var sourcePref = typeof lyricSourcePreferenceForSong === 'function' ? lyricSourcePreferenceForSong(song) : 'auto';
+  var sourceParam = sourcePref && sourcePref !== 'auto' ? '&source=' + encodeURIComponent(sourcePref) : '';
   if (provider === 'qq') {
     var mid = song.mid || song.songmid || song.id || '';
     var qqId = song.qqId || (/^\d+$/.test(String(song.id || '')) ? song.id : '');
@@ -33,7 +99,8 @@ function lyricEndpointForSong(songOrId) {
     return '/api/ytmusic/lyric?id=' + encodeURIComponent(song.videoId || song.ytmusicId || song.id || '') +
       '&duration=' + encodeURIComponent(Math.round((playbackDurationFromSong(song) || 0) * 1000)) +
       '&name=' + encodeURIComponent(song.name || song.title || '') +
-      '&artist=' + encodeURIComponent(song.artist || '');
+      '&artist=' + encodeURIComponent(song.artist || '') +
+      sourceParam;
   }
   if (provider === 'spotify') {
     return '/api/spotify/lyric?id=' + encodeURIComponent(song.id || song.providerSongId || song.spotifyId || '');
@@ -47,7 +114,7 @@ function persistentLyricCacheKey(song) {
   var provider = typeof songProviderKey === 'function' ? songProviderKey(song) : (song.source || song.provider || 'netease');
   var id = song.id || song.mid || song.songmid || song.hash || '';
   var artist = song.artist || song.singer || song.artists || '';
-  return ['lyrics-v7', provider, id, song.name || song.title || '', artist].join('|');
+  return ['lyrics-v9', provider, id, song.name || song.title || '', artist, provider === 'ytmusic' ? lyricSourcePreferenceForSong(song) : 'auto'].join('|');
 }
 
 function readPersistentLyricCache(song) {
