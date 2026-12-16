@@ -327,7 +327,15 @@ function updateFullscreenDiyPeekFromPointer(x, y) {
 function isDiyMode() {
   return !!diyPlayerMode;
 }
+function mountDiyButtonInTopRight() {
+  var btn = document.getElementById('diy-mode-btn');
+  var topRight = document.getElementById('top-right');
+  if (!btn || !topRight || btn.parentNode === topRight) return;
+  var userBtn = document.getElementById('user-btn');
+  topRight.insertBefore(btn, userBtn || null);
+}
 function syncDiyModeButton() {
+  mountDiyButtonInTopRight();
   ['diy-mode-btn', 'fullscreen-diy-btn'].forEach(function (id) {
     var btn = document.getElementById(id);
     if (!btn) return;
