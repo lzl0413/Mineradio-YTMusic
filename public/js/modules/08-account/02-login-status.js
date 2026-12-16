@@ -1,4 +1,4 @@
-﻿function readProviderVipAuditState() {
+function readProviderVipAuditState() {
   try {
     var raw = localStorage.getItem(PROVIDER_VIP_AUDIT_STORE_KEY) || '{}';
     var parsed = JSON.parse(raw);
@@ -70,7 +70,7 @@ function providerVipAuditSnapshot(provider, status) {
 function providerVipAuditLabel(provider, snapshot) {
   var meta = platformMeta(provider);
   var label = meta && meta.label || provider;
-  var level = snapshot && snapshot.vipLevel === 'svip' ? 'SVIP' : 'VIP';
+  var level = snapshot && snapshot.vipLevel === 'svip' ? 'SVIP' : 'Premium';
   return label + ' ' + level;
 }
 function providerVipAuditSameUser(previous, current) {
@@ -197,7 +197,7 @@ function qqMembershipNeedsSync(status) {
 function qqMembershipLabel(status) {
   if (qqMembershipNeedsSync(status)) return '会员待同步';
   var level = providerVipLevel('qq', status);
-  return level === 'svip' ? 'SVIP 会员' : (level === 'vip' ? 'VIP 会员' : '普通账号');
+  return level === 'svip' ? 'SVIP 会员' : (level === 'vip' ? 'Premium 会员' : '普通账号');
 }
 function qqLoginStatusText(info) {
   info = normalizeQQLoginStatus(info || qqLoginStatus);
