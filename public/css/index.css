@@ -18853,27 +18853,6 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   height: 44px
 }
 
-/* The DIY control now lives with the top-right capsules so the top-edge
-   auto-hide reveal shows it together with the account capsule. */
-#top-right #diy-mode-btn {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0;
-  justify-content: center;
-  border-radius: 22px;
-  font-size: 9.5px;
-  letter-spacing: 0
-}
-
-#top-right #diy-mode-btn::before {
-  display: none
-}
-
-#fullscreen-diy-zone {
-  display: none !important
-}
-
 /* Keep the queue and SR controls from touching in fullscreen / DIY layouts. */
 body.diy-mode #controls,
 body.desktop-fullscreen #controls,
